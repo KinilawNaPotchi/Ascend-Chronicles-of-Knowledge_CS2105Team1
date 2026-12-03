@@ -10,7 +10,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.prefs.Preferences;
 
-public class MainMenu extends JFrame {
+public class  MainMenu extends JFrame {
 
     static final String DEFAULT_BUTTON_SOUND = "/sfx/generalSFX/buttonDefault.wav";
     static final String BACK_BUTTON_SOUND = "/sfx/generalSFX/buttonBack.wav";
