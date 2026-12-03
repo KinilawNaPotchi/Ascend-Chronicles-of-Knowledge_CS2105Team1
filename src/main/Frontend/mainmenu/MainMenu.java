@@ -6,17 +6,23 @@ import Frontend.titlescreen.TitleScreenPanel;
 import Frontend.portalselection.PortalSelectionPanel;
 import Frontend.utils.FontManager;
 
+import javax.sound.sampled.Clip;
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.HierarchyEvent;
 import java.util.prefs.Preferences;
 
 public class  MainMenu extends JFrame {
+
+    static final String DEFAULT_BUTTON_SOUND = "/sfx/generalSFX/buttonDefault.wav";
+    static final String BACK_BUTTON_SOUND = "/sfx/generalSFX/buttonBack.wav";
 
     private static final Color MENU_BACKGROUND = new Color(19, 24, 46);
     private static final Color TITLE_BACKGROUND = new Color(15, 19, 49);
 
     private final CardLayout screens = new CardLayout();
     private final JPanel content = new JPanel(screens);
+    private Clip menuMusic;
 
     private final JButton playButton = new JButton("Play");
     private final JButton mathButton = new JButton("Mathematics");
@@ -26,6 +32,7 @@ public class  MainMenu extends JFrame {
             .node("ascend/chronicles-of-knowledge/player");
 
     private final ProfileScreenPanel signupPanel;
+    private final MainMenuPanel menuPanel;
     private final MathPortalPanel mathPortalPanel;
 
     public MainMenu() {
@@ -46,7 +53,8 @@ public class  MainMenu extends JFrame {
         content.add(new TitleScreenPanel(this::openPlayerScreen), "title");
         content.add(createSavedPlayerScreen(), "saved-player");
         content.add(signupPanel, "signup");
-        content.add(createMainMenu(), "menu");
+        menuPanel = new MainMenuPanel(profile, playButton, this::showPortalSelection, this::updateMusic);
+        content.add(menuPanel, "menu");
         content.add(createPortalScreen(), "portals");
         content.add(mathPortalPanel, "math");
 
@@ -58,6 +66,30 @@ public class  MainMenu extends JFrame {
         setExtendedState(JFrame.MAXIMIZED_BOTH);
 
         screens.show(content, "title");
+        // All cards share this container. It stays visible behind the Settings and
+        // Policies dialogs, so opening either dialog lets the same music loop continue.
+        content.addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+                updateMusic();
+            }
+        });
+    }
+
+    private void updateMusic() {
+        if (content.isShowing() && menuPanel.isMusicEnabled()) {
+            if (menuMusic == null) {
+                menuMusic = MainMenuPanel.loadClip("/sfx/menuSFX/mainMenu-bgm.wav");
+            }
+            if (menuMusic != null && !menuMusic.isRunning()) {
+                menuMusic.loop(Clip.LOOP_CONTINUOUSLY);
+            }
+        } else if (menuMusic != null) {
+            menuMusic.stop();
+            if (!content.isShowing()) {
+                menuMusic.close();
+                menuMusic = null;
+            }
+        }
     }
 
     // Called when the player taps the title screen.
@@ -121,16 +153,6 @@ public class  MainMenu extends JFrame {
         return screen;
     }
 
-    // Loads the design from MainMenuPanel.java.
-    // Clicking Play calls showPortalSelection().
-    private JPanel createMainMenu() {
-        return new MainMenuPanel(
-                profile,
-                playButton,
-                this::showPortalSelection
-        );
-    }
-
     private void showMainMenu() {
         screens.show(content, "menu");
         getRootPane().setDefaultButton(playButton);
@@ -143,7 +165,10 @@ public class  MainMenu extends JFrame {
                 this::showMathPortal,
                 () -> JOptionPane.showMessageDialog(this, "The Science portal is coming soon."),
                 () -> JOptionPane.showMessageDialog(this, "The Programming portal is coming soon."),
-                this::showMainMenu
+                () -> {
+                    menuPanel.playBackSound();
+                    showMainMenu();
+                }
         );
     }
 

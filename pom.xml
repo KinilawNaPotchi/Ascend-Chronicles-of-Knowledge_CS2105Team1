@@ -14,6 +14,16 @@
 
     <build>
         <sourceDirectory>src/main</sourceDirectory>
+        <resources>
+            <resource>
+                <directory>resources</directory>
+                <includes>
+                    <include>sfx/generalSFX/buttonDefault.wav</include>
+                    <include>sfx/generalSFX/buttonBack.wav</include>
+                    <include>sfx/menuSFX/mainMenu-bgm.wav</include>
+                </includes>
+            </resource>
+        </resources>
     </build>
 
     <dependencies>
