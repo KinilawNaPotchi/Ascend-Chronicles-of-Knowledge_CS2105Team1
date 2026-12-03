@@ -28,17 +28,20 @@ public final class PortalSelectionPanel extends JPanel {
             loadImage("title-background.png");
 
     private final JButton[] portals;
+    private final Runnable playPortalSound;
     private final Timer floatTimer;
     private double phase;
 
     public PortalSelectionPanel(
             JButton mathButton,
+            Runnable playPortalSound,
             Runnable onMath,
             Runnable onScience,
             Runnable onProgramming,
             Runnable onBack
     ) {
 
+        this.playPortalSound = playPortalSound;
         setLayout(new BorderLayout());
         setBackground(BACKGROUND);
         setBorder(BorderFactory.createEmptyBorder(16, 20, 16, 20));
@@ -283,7 +286,10 @@ public final class PortalSelectionPanel extends JPanel {
                 new IslandIcon(symbol, color, image)
         );
 
-        button.addActionListener(event -> action.run());
+        button.addActionListener(event -> {
+            playPortalSound.run();
+            action.run();
+        });
     }
 
     // ==========================================
