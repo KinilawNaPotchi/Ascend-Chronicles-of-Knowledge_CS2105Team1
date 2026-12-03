@@ -5,6 +5,7 @@ import Frontend.playerprofile.ProfileScreenPanel;
 import Frontend.titlescreen.TitleScreenPanel;
 import Frontend.portalselection.PortalSelectionPanel;
 import Frontend.utils.FontManager;
+import Frontend.story.OpeningStoryPanel;
 
 import javax.sound.sampled.Clip;
 import javax.swing.*;
@@ -16,6 +17,10 @@ public class  MainMenu extends JFrame {
 
     static final String DEFAULT_BUTTON_SOUND = "/sfx/menuSFX/buttonDefault.wav";
     static final String BACK_BUTTON_SOUND = "/sfx/menuSFX/buttonBack.wav";
+
+    // The WAV's tail crossfades into its first 2.7 seconds (44,100 frames per second).
+    // Play the intro on launch, then wrap to the frame immediately after the blended intro.
+    private static final int MENU_MUSIC_LOOP_START_FRAME = 119_070;
 
     private static final Color MENU_BACKGROUND = new Color(19, 24, 46);
     private static final Color TITLE_BACKGROUND = new Color(15, 19, 49);
@@ -66,6 +71,7 @@ public class  MainMenu extends JFrame {
         );
 
         content.add(new TitleScreenPanel(this::onTitleTap), "title");
+        content.add(new OpeningStoryPanel(this::finishOpeningStory), "opening-story");
         content.add(createSavedPlayerScreen(), "saved-player");
         content.add(signupPanel, "signup");
         menuPanel = new MainMenuPanel(profile, playButton, this::showPortalSelection, this::updateMusic);
@@ -95,6 +101,9 @@ public class  MainMenu extends JFrame {
         if (content.isShowing() && menuPanel.isMusicEnabled()) {
             if (menuMusic == null) {
                 menuMusic = MainMenuPanel.loadClip("/sfx/menuSFX/mainMenu-bgm.wav");
+                if (menuMusic != null) {
+                    menuMusic.setLoopPoints(MENU_MUSIC_LOOP_START_FRAME, -1);
+                }
             }
             if (menuMusic != null && !menuMusic.isRunning()) {
                 menuMusic.loop(Clip.LOOP_CONTINUOUSLY);
@@ -112,6 +121,11 @@ public class  MainMenu extends JFrame {
     private void onTitleTap() {
         menuPanel.playClick();
         openPlayerScreen();
+    }
+
+    private void finishOpeningStory() {
+        profile.putBoolean("openingStoryWatched", true);
+        showMainMenu();
     }
 
     private void openPlayerScreen() {
@@ -162,6 +176,10 @@ public class  MainMenu extends JFrame {
             menuPanel.playClick();
             showSignupScreen();
         });
+        newGameButton.addActionListener(event -> {
+            menuPanel.playClick();
+            showSignupScreen();
+        });
 
         JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 12));
         buttons.setOpaque(false);
@@ -181,7 +199,8 @@ public class  MainMenu extends JFrame {
     }
     private void startGameFromSignup() {
         menuPanel.playClick();
-        showMainMenu();
+        screens.show(content, "opening-story");
+        getRootPane().setDefaultButton(null);
     }
 
     private void backFromSignup() {
