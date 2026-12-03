@@ -37,12 +37,13 @@ public final class MainMenuPanel extends JPanel {
             .node("ascend/chronicles-of-knowledge/settings");
 
     private final JLabel username = new JLabel();
-    private Clip music;
+    private final Runnable onMusicChanged;
     private Clip click;
     private Clip back;
     private boolean audioLoaded;
 
-    public MainMenuPanel(Preferences profile, JButton playButton, Runnable onPlay) {
+    public MainMenuPanel(Preferences profile, JButton playButton, Runnable onPlay, Runnable onMusicChanged) {
+        this.onMusicChanged = onMusicChanged;
         setLayout(new BorderLayout(16, 16));
         setBackground(new Color(23, 29, 45));
         setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
@@ -114,7 +115,6 @@ public final class MainMenuPanel extends JPanel {
                     username.setText(profile.get("username", ""));
                     loadAudio();
                 }
-                updateMusic();
             }
         });
     }
@@ -175,7 +175,7 @@ public final class MainMenuPanel extends JPanel {
             toggle.setText(label + (on ? " on" : " off"));
 
             if ("musicEnabled".equals(key)) {
-                updateMusic();
+                onMusicChanged.run();
             } else if (!on) {
                 if (click != null) click.stop();
                 if (back != null) back.stop();
@@ -215,12 +215,11 @@ public final class MainMenuPanel extends JPanel {
         if (audioLoaded) return;
         audioLoaded = true;
 
-        music = loadClip("/assets/audio/menu-music.wav");
         click = loadClip(MainMenu.DEFAULT_BUTTON_SOUND);
         back = loadClip(MainMenu.BACK_BUTTON_SOUND);
     }
 
-    private static Clip loadClip(String path) {
+    static Clip loadClip(String path) {
         URL resource = MainMenuPanel.class.getResource(path);
         Clip clip = null;
         try {
@@ -242,16 +241,8 @@ public final class MainMenuPanel extends JPanel {
         }
     }
 
-    private void updateMusic() {
-        if (music == null) return;
-
-        if (isShowing() && settings.getBoolean("musicEnabled", true)) {
-            if (!music.isRunning()) {
-                music.loop(Clip.LOOP_CONTINUOUSLY);
-            }
-        } else {
-            music.stop();
-        }
+    boolean isMusicEnabled() {
+        return settings.getBoolean("musicEnabled", true);
     }
 
     private void playClick() {
@@ -272,10 +263,8 @@ public final class MainMenuPanel extends JPanel {
 
     @Override
     public void removeNotify() {
-        if (music != null) music.close();
         if (click != null) click.close();
         if (back != null) back.close();
-        music = null;
         click = null;
         back = null;
         audioLoaded = false;

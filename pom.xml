@@ -20,6 +20,7 @@
                 <includes>
                     <include>sfx/generalSFX/buttonDefault.wav</include>
                     <include>sfx/generalSFX/buttonBack.wav</include>
+                    <include>sfx/menuSFX/mainMenu-bgm.wav</include>
                 </includes>
             </resource>
         </resources>

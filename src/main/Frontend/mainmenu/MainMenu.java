@@ -6,8 +6,10 @@ import Frontend.titlescreen.TitleScreenPanel;
 import Frontend.portalselection.PortalSelectionPanel;
 import Frontend.utils.FontManager;
 
+import javax.sound.sampled.Clip;
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.HierarchyEvent;
 import java.util.prefs.Preferences;
 
 public class  MainMenu extends JFrame {
@@ -20,6 +22,7 @@ public class  MainMenu extends JFrame {
 
     private final CardLayout screens = new CardLayout();
     private final JPanel content = new JPanel(screens);
+    private Clip menuMusic;
 
     private final JButton playButton = new JButton("Play");
     private final JButton mathButton = new JButton("Mathematics");
@@ -50,7 +53,7 @@ public class  MainMenu extends JFrame {
         content.add(new TitleScreenPanel(this::openPlayerScreen), "title");
         content.add(createSavedPlayerScreen(), "saved-player");
         content.add(signupPanel, "signup");
-        menuPanel = new MainMenuPanel(profile, playButton, this::showPortalSelection);
+        menuPanel = new MainMenuPanel(profile, playButton, this::showPortalSelection, this::updateMusic);
         content.add(menuPanel, "menu");
         content.add(createPortalScreen(), "portals");
         content.add(mathPortalPanel, "math");
@@ -63,6 +66,30 @@ public class  MainMenu extends JFrame {
         setExtendedState(JFrame.MAXIMIZED_BOTH);
 
         screens.show(content, "title");
+        // All cards share this container. It stays visible behind the Settings and
+        // Policies dialogs, so opening either dialog lets the same music loop continue.
+        content.addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+                updateMusic();
+            }
+        });
+    }
+
+    private void updateMusic() {
+        if (content.isShowing() && menuPanel.isMusicEnabled()) {
+            if (menuMusic == null) {
+                menuMusic = MainMenuPanel.loadClip("/sfx/menuSFX/mainMenu-bgm.wav");
+            }
+            if (menuMusic != null && !menuMusic.isRunning()) {
+                menuMusic.loop(Clip.LOOP_CONTINUOUSLY);
+            }
+        } else if (menuMusic != null) {
+            menuMusic.stop();
+            if (!content.isShowing()) {
+                menuMusic.close();
+                menuMusic = null;
+            }
+        }
     }
 
     // Called when the player taps the title screen.
