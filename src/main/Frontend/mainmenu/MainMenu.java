@@ -10,7 +10,7 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.prefs.Preferences;
 
-public class MainMenu extends JFrame {
+public class  MainMenu extends JFrame {
 
     private static final Color MENU_BACKGROUND = new Color(19, 24, 46);
     private static final Color TITLE_BACKGROUND = new Color(15, 19, 49);

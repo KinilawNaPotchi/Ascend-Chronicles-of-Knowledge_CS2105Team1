@@ -1,5 +1,11 @@
 # IntelliJ IDEA
 .idea/
 *.iml
+
+# Build output
 /target/
+out/
+*.class
+
+# Game saves
 /saves/
