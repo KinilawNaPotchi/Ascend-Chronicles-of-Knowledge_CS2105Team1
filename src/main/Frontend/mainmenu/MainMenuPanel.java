@@ -8,6 +8,8 @@ import java.awt.event.HierarchyEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.prefs.Preferences;
 
 public final class MainMenuPanel extends JPanel {
@@ -35,11 +37,13 @@ public final class MainMenuPanel extends JPanel {
             .node("ascend/chronicles-of-knowledge/settings");
 
     private final JLabel username = new JLabel();
-    private Clip music;
+    private final Runnable onMusicChanged;
     private Clip click;
+    private Clip back;
     private boolean audioLoaded;
 
-    public MainMenuPanel(Preferences profile, JButton playButton, Runnable onPlay) {
+    public MainMenuPanel(Preferences profile, JButton playButton, Runnable onPlay, Runnable onMusicChanged) {
+        this.onMusicChanged = onMusicChanged;
         setLayout(new BorderLayout(16, 16));
         setBackground(new Color(23, 29, 45));
         setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
@@ -111,7 +115,6 @@ public final class MainMenuPanel extends JPanel {
                     username.setText(profile.get("username", ""));
                     loadAudio();
                 }
-                updateMusic();
             }
         });
     }
@@ -172,9 +175,10 @@ public final class MainMenuPanel extends JPanel {
             toggle.setText(label + (on ? " on" : " off"));
 
             if ("musicEnabled".equals(key)) {
-                updateMusic();
-            } else if (!on && click != null) {
-                click.stop();
+                onMusicChanged.run();
+            } else if (!on) {
+                if (click != null) click.stop();
+                if (back != null) back.stop();
             }
 
             playClick();
@@ -211,19 +215,23 @@ public final class MainMenuPanel extends JPanel {
         if (audioLoaded) return;
         audioLoaded = true;
 
-        // Add the team's WAV files to resources/assets/audio/.
-        music = loadClip("/assets/audio/menu-music.wav");
-        click = loadClip("/assets/audio/menu-click.wav");
+        click = loadClip(MainMenu.DEFAULT_BUTTON_SOUND);
+        back = loadClip(MainMenu.BACK_BUTTON_SOUND);
     }
 
-    private static Clip loadClip(String path) {
+    static Clip loadClip(String path) {
         URL resource = MainMenuPanel.class.getResource(path);
-        if (resource == null) return null;
-
         Clip clip = null;
-        try (AudioInputStream stream = AudioSystem.getAudioInputStream(resource)) {
-            clip = AudioSystem.getClip();
-            clip.open(stream);
+        try {
+            if (resource == null) {
+                Path file = Path.of("resources", path.substring(1));
+                if (!Files.isRegularFile(file)) return null;
+                resource = file.toUri().toURL();
+            }
+            try (AudioInputStream stream = AudioSystem.getAudioInputStream(resource)) {
+                clip = AudioSystem.getClip();
+                clip.open(stream);
+            }
             return clip;
         } catch (UnsupportedAudioFileException | IOException |
                  LineUnavailableException | IllegalArgumentException error) {
@@ -233,32 +241,33 @@ public final class MainMenuPanel extends JPanel {
         }
     }
 
-    private void updateMusic() {
-        if (music == null) return;
-
-        if (isShowing() && settings.getBoolean("musicEnabled", true)) {
-            if (!music.isRunning()) {
-                music.loop(Clip.LOOP_CONTINUOUSLY);
-            }
-        } else {
-            music.stop();
-        }
+    boolean isMusicEnabled() {
+        return settings.getBoolean("musicEnabled", true);
     }
 
-    private void playClick() {
-        if (click != null && settings.getBoolean("soundEffectsEnabled", true)) {
-            click.stop();
-            click.setFramePosition(0);
-            click.start();
+    void playClick() {
+        loadAudio();
+        playEffect(click);
+    }
+
+    void playBackSound() {
+        playEffect(back);
+    }
+
+    private void playEffect(Clip effect) {
+        if (effect != null && settings.getBoolean("soundEffectsEnabled", true)) {
+            effect.stop();
+            effect.setFramePosition(0);
+            effect.start();
         }
     }
 
     @Override
     public void removeNotify() {
-        if (music != null) music.close();
         if (click != null) click.close();
-        music = null;
+        if (back != null) back.close();
         click = null;
+        back = null;
         audioLoaded = false;
         super.removeNotify();
     }
