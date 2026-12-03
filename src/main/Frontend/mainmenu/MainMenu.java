@@ -12,6 +12,9 @@ import java.util.prefs.Preferences;
 
 public class MainMenu extends JFrame {
 
+    static final String DEFAULT_BUTTON_SOUND = "/sfx/generalSFX/buttonDefault.wav";
+    static final String BACK_BUTTON_SOUND = "/sfx/generalSFX/buttonBack.wav";
+
     private static final Color MENU_BACKGROUND = new Color(19, 24, 46);
     private static final Color TITLE_BACKGROUND = new Color(15, 19, 49);
 
@@ -26,6 +29,7 @@ public class MainMenu extends JFrame {
             .node("ascend/chronicles-of-knowledge/player");
 
     private final ProfileScreenPanel signupPanel;
+    private final MainMenuPanel menuPanel;
     private final MathPortalPanel mathPortalPanel;
 
     public MainMenu() {
@@ -46,7 +50,8 @@ public class MainMenu extends JFrame {
         content.add(new TitleScreenPanel(this::openPlayerScreen), "title");
         content.add(createSavedPlayerScreen(), "saved-player");
         content.add(signupPanel, "signup");
-        content.add(createMainMenu(), "menu");
+        menuPanel = new MainMenuPanel(profile, playButton, this::showPortalSelection);
+        content.add(menuPanel, "menu");
         content.add(createPortalScreen(), "portals");
         content.add(mathPortalPanel, "math");
 
@@ -121,16 +126,6 @@ public class MainMenu extends JFrame {
         return screen;
     }
 
-    // Loads the design from MainMenuPanel.java.
-    // Clicking Play calls showPortalSelection().
-    private JPanel createMainMenu() {
-        return new MainMenuPanel(
-                profile,
-                playButton,
-                this::showPortalSelection
-        );
-    }
-
     private void showMainMenu() {
         screens.show(content, "menu");
         getRootPane().setDefaultButton(playButton);
@@ -143,7 +138,10 @@ public class MainMenu extends JFrame {
                 this::showMathPortal,
                 () -> JOptionPane.showMessageDialog(this, "The Science portal is coming soon."),
                 () -> JOptionPane.showMessageDialog(this, "The Programming portal is coming soon."),
-                this::showMainMenu
+                () -> {
+                    menuPanel.playBackSound();
+                    showMainMenu();
+                }
         );
     }
 
