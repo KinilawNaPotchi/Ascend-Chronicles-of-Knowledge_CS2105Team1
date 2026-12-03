@@ -14,8 +14,8 @@ import java.util.prefs.Preferences;
 
 public class  MainMenu extends JFrame {
 
-    static final String DEFAULT_BUTTON_SOUND = "/sfx/generalSFX/buttonDefault.wav";
-    static final String BACK_BUTTON_SOUND = "/sfx/generalSFX/buttonBack.wav";
+    static final String DEFAULT_BUTTON_SOUND = "/sfx/menuSFX/buttonDefault.wav";
+    static final String BACK_BUTTON_SOUND = "/sfx/menuSFX/buttonBack.wav";
 
     private static final Color MENU_BACKGROUND = new Color(19, 24, 46);
     private static final Color TITLE_BACKGROUND = new Color(15, 19, 49);
@@ -131,10 +131,16 @@ public class  MainMenu extends JFrame {
         subtitle.setForeground(Color.WHITE);
         subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        continueButton.addActionListener(event -> showMainMenu());
+        continueButton.addActionListener(event -> {
+            menuPanel.playClick();
+            showMainMenu();
+        });
 
         JButton newGameButton = new JButton("New Game");
-        newGameButton.addActionListener(event -> showSignupScreen());
+        newGameButton.addActionListener(event -> {
+            menuPanel.playClick();
+            showSignupScreen();
+        });
 
         JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 12));
         buttons.setOpaque(false);

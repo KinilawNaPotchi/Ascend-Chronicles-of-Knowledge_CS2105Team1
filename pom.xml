@@ -18,8 +18,8 @@
             <resource>
                 <directory>resources</directory>
                 <includes>
-                    <include>sfx/generalSFX/buttonDefault.wav</include>
-                    <include>sfx/generalSFX/buttonBack.wav</include>
+                    <include>sfx/menuSFX/buttonDefault.wav</include>
+                    <include>sfx/menuSFX/buttonBack.wav</include>
                     <include>sfx/menuSFX/mainMenu-bgm.wav</include>
                 </includes>
             </resource>
