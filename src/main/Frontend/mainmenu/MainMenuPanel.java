@@ -40,6 +40,8 @@ public final class MainMenuPanel extends JPanel {
     private final Runnable onMusicChanged;
     private Clip click;
     private Clip back;
+    private Clip typing;
+    private Clip portalSelection;
     private boolean audioLoaded;
 
     public MainMenuPanel(Preferences profile, JButton playButton, Runnable onPlay, Runnable onMusicChanged) {
@@ -179,6 +181,8 @@ public final class MainMenuPanel extends JPanel {
             } else if (!on) {
                 if (click != null) click.stop();
                 if (back != null) back.stop();
+                if (typing != null) typing.stop();
+                if (portalSelection != null) portalSelection.stop();
             }
 
             playClick();
@@ -217,6 +221,8 @@ public final class MainMenuPanel extends JPanel {
 
         click = loadClip(MainMenu.DEFAULT_BUTTON_SOUND);
         back = loadClip(MainMenu.BACK_BUTTON_SOUND);
+        typing = loadClip("/sfx/menuSFX/typing.wav");
+        portalSelection = loadClip("/sfx/menuSFX/portalSelection.wav");
     }
 
     static Clip loadClip(String path) {
@@ -251,7 +257,18 @@ public final class MainMenuPanel extends JPanel {
     }
 
     void playBackSound() {
+        loadAudio();
         playEffect(back);
+    }
+
+    void playTypingSound() {
+        loadAudio();
+        playEffect(typing);
+    }
+
+    void playPortalSelectionSound() {
+        loadAudio();
+        playEffect(portalSelection);
     }
 
     private void playEffect(Clip effect) {
@@ -262,12 +279,20 @@ public final class MainMenuPanel extends JPanel {
         }
     }
 
+
     @Override
     public void removeNotify() {
         if (click != null) click.close();
         if (back != null) back.close();
+        if (typing != null) typing.close();
+
         click = null;
         back = null;
+        typing = null;
+
+
+        if (portalSelection != null) portalSelection.close();
+        portalSelection = null;
         audioLoaded = false;
         super.removeNotify();
     }

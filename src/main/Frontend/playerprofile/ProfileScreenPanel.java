@@ -4,6 +4,8 @@ import javax.swing.*;
 import java.awt.*;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
+import java.awt.event.KeyAdapter;
+import java.awt.event.KeyEvent;
 
 public class ProfileScreenPanel extends JPanel {
     private final JTextField usernameField = new JTextField(20);
@@ -88,12 +90,26 @@ public class ProfileScreenPanel extends JPanel {
     }
 
     public void focusUsername() {
+
         SwingUtilities.invokeLater(usernameField::requestFocusInWindow);
+    }
+
+    public void setTypingSound(Runnable playSound) {
+        KeyAdapter typingListener = new KeyAdapter() {
+            @Override
+            public void keyTyped(KeyEvent event) {
+                if (!Character.isISOControl(event.getKeyChar())) {
+                    playSound.run();
+                }
+            }
+        };
+
+        usernameField.addKeyListener(typingListener);
+        ageField.addKeyListener(typingListener);
     }
 
     private void saveProfile(Preferences profile, Runnable onStart) {
         String username = usernameField.getText().trim();
-
         if (username.isEmpty() || username.length() > 24) {
             JOptionPane.showMessageDialog(this, "Enter a username with 1 to 24 characters.");
             focusUsername();

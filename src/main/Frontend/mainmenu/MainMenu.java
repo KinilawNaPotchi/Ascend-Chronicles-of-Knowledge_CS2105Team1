@@ -46,14 +46,15 @@ public class  MainMenu extends JFrame {
 
         mathPortalPanel = new MathPortalPanel(
                 profile,
-                this::showPortalSelection,
+                this::backFromMathPortal,
                 this::selectMathBoss
         );
 
-        content.add(new TitleScreenPanel(this::openPlayerScreen), "title");
+        content.add(new TitleScreenPanel(this::onTitleTap), "title");
         content.add(createSavedPlayerScreen(), "saved-player");
         content.add(signupPanel, "signup");
         menuPanel = new MainMenuPanel(profile, playButton, this::showPortalSelection, this::updateMusic);
+        signupPanel.setTypingSound(menuPanel::playTypingSound);
         content.add(menuPanel, "menu");
         content.add(createPortalScreen(), "portals");
         content.add(mathPortalPanel, "math");
@@ -93,6 +94,11 @@ public class  MainMenu extends JFrame {
     }
 
     // Called when the player taps the title screen.
+    private void onTitleTap() {
+        menuPanel.playClick();
+        openPlayerScreen();
+    }
+
     private void openPlayerScreen() {
         String username = profile.get("username", "").trim();
 
@@ -183,6 +189,7 @@ public class  MainMenu extends JFrame {
     private JPanel createPortalScreen() {
         return new PortalSelectionPanel(
                 mathButton,
+                menuPanel::playPortalSelectionSound,
                 this::showMathPortal,
                 () -> JOptionPane.showMessageDialog(this, "The Science portal is coming soon."),
                 () -> JOptionPane.showMessageDialog(this, "The Programming portal is coming soon."),
@@ -199,6 +206,11 @@ public class  MainMenu extends JFrame {
         SwingUtilities.invokeLater(mathButton::requestFocusInWindow);
     }
 
+    private void backFromMathPortal() {
+        menuPanel.playBackSound();
+        showPortalSelection();
+    }
+
     private void showMathPortal() {
         screens.show(content, "math");
         getRootPane().setDefaultButton(null);
@@ -206,6 +218,7 @@ public class  MainMenu extends JFrame {
     }
 
     private void selectMathBoss(int bossNumber) {
+        menuPanel.playPortalSelectionSound();
         // MATH_BATTLE: Open the selected boss battle here.
         // Record a victory only after the battle screen reports a win.
         JOptionPane.showMessageDialog(
