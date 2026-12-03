@@ -40,8 +40,8 @@ public class  MainMenu extends JFrame {
 
         signupPanel = new ProfileScreenPanel(
                 profile,
-                this::showMainMenu,
-                this::openPlayerScreen
+                this::startGameFromSignup,
+                this::backFromSignup
         );
 
         mathPortalPanel = new MathPortalPanel(
@@ -157,6 +157,21 @@ public class  MainMenu extends JFrame {
 
         screen.add(options);
         return screen;
+    }
+    private void startGameFromSignup() {
+        menuPanel.playClick();
+        showMainMenu();
+    }
+
+    private void backFromSignup() {
+        menuPanel.playBackSound();
+
+        if (profile.get("username", "").trim().isEmpty()) {
+            screens.show(content, "title");
+            getRootPane().setDefaultButton(null);
+        } else {
+            openPlayerScreen();
+        }
     }
 
     private void showMainMenu() {
