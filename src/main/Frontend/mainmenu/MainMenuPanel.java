@@ -245,7 +245,8 @@ public final class MainMenuPanel extends JPanel {
         return settings.getBoolean("musicEnabled", true);
     }
 
-    private void playClick() {
+    void playClick() {
+        loadAudio();
         playEffect(click);
     }
 
