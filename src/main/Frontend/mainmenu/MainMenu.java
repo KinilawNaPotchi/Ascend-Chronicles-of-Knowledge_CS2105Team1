@@ -38,6 +38,21 @@ public class  MainMenu extends JFrame {
     public MainMenu() {
         super("Ascend: Chronicles of Knowledge");
 
+        String logoPath = "/assets/placeholders/GAMELOGO.png";
+        java.net.URL logoUrl = MainMenu.class.getResource(logoPath);
+
+        java.io.File logoFile = new java.io.File("resources" + logoPath);
+        ImageIcon logo = (logoUrl != null)
+                ? new ImageIcon(logoUrl)
+                : new ImageIcon(logoFile.getAbsolutePath());
+
+        if (logo.getIconWidth() > 0 && logo.getIconHeight() > 0) {
+            setIconImage(logo.getImage());
+            System.out.println("Game window icon loaded.");
+        } else {
+            System.out.println("Could not load game icon. Checked: " + logoFile.getAbsolutePath());
+        }
+
         signupPanel = new ProfileScreenPanel(
                 profile,
                 this::startGameFromSignup,
