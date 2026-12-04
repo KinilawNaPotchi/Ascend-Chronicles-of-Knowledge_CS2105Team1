@@ -21,11 +21,12 @@ public final class MainMenuPanel extends JPanel {
 
     // KAREN_ABOUT_US: Replace this text with Karen's finished introduction.
     private static final String ABOUT_US =
-            "Ascend: Chronicles of Knowledge is an educational adventure game.";
+            "We are a team of four second-year Bachelor of Science in Computer Science students from Batangas State University. As aspiring developers, we aim to apply our knowledge and skills in programming and software development to create meaningful and engaging learning experiences. Through this project, we seek to combine education and technology by developing an interactive game that encourages learning and problem-solving in Mathematics, Science, and Programming.";
 
     // TEAM_POLICIES: Replace this text with your team's policies.
     private static final String POLICIES =
-            "The team will add the game policies here.";
+            "The system is intended for educational and recreational purposes. Users are expected to use the game responsibly and follow its intended functionality. All questions, challenges, and learning materials are designed to support knowledge development in Mathematics, Science, and Programming.\n" +
+                    "\tThe project does not collect or require personal information, social media accounts, or online registration to access its features. Since the game operates offline, users are responsible for maintaining their own devices and ensuring that the system is used appropriately. Unauthorized modification, distribution, or misuse of the application is discouraged.\n";
 
     private final Preferences settings = Preferences.userRoot()
             .node("ascend/chronicles-of-knowledge/settings");
