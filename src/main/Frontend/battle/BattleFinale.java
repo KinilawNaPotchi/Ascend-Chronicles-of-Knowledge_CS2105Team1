@@ -3,6 +3,7 @@ package Frontend.battle;
 import java.awt.*;
 import java.awt.font.TextLayout;
 import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -11,31 +12,52 @@ final class BattleFinale {
     private static final long LINE_TIME = TimeUnit.MILLISECONDS.toNanos(2400);
     private static final Color EMBER = new Color(255, 112, 107);
     private final boolean victory;
-    private final String reward;
+    private final ShardCutscene shard;
     private final List<String> dialogue;
+    private final long[] lineEnds;
     private final long started;
 
-    BattleFinale(boolean victory, String reward, List<String> dialogue, long started) {
+    BattleFinale(boolean victory, ShardCutscene shard, List<String> dialogue, long started) {
         this.victory = victory;
-        this.reward = reward;
+        this.shard = shard;
         this.dialogue = List.copyOf(dialogue);
         this.started = started;
+        lineEnds = new long[dialogue.size()];
+        long end = shard == null ? 0 : shard.revealTime();
+        for (int i = 0; i < lineEnds.length; i++) {
+            long readingTime = TimeUnit.MILLISECONDS.toNanos(950L + dialogue.get(i).length() * 55L);
+            end += shard == null ? LINE_TIME : Math.max(LINE_TIME, readingTime);
+            lineEnds[i] = end;
+        }
     }
 
-    String title() { return victory ? "VICTORY" : "DEFEAT"; }
+    String title() {
+        if (shard != null) return shard.title();
+        return victory ? "VICTORY" : "DEFEAT";
+    }
+
+    boolean hasShard() { return shard != null; }
 
     String dialogueAt(long now) {
-        if (dialogue.isEmpty()) return null;
-        int i = (int) Math.max(0, (now - started) / LINE_TIME);
-        return dialogue.get(Math.min(i, dialogue.size()-1));
+        long elapsed = now - started;
+        if (shard != null && elapsed < shard.revealTime()) return null;
+        for (int i = 0; i < lineEnds.length; i++) {
+            if (elapsed < lineEnds[i]) return dialogue.get(i);
+        }
+        return null;
     }
 
     boolean finished(long now) {
-        return now - started >= LINE_TIME * Math.max(1, dialogue.size());
+        return now - started >= (lineEnds.length == 0 ? LINE_TIME : lineEnds[lineEnds.length - 1]);
     }
 
-    void paint(Graphics graphics, int width, int height, long now) {
+    void paint(Graphics graphics, int width, int height, long now, BufferedImage hero) {
         Graphics2D g = (Graphics2D) graphics.create();
+        if (shard != null) {
+            shard.paint(g, width, height, now - started, hero);
+            g.dispose();
+            return;
+        }
         double seconds = Math.max(0, (now - started) / 1e9);
         double enter = Math.min(1, seconds / .43);
         Color accent = victory ? BattleArena.GOLD : EMBER;
@@ -73,12 +95,6 @@ final class BattleFinale {
         g.fillRect(-line-13, 49, line, 2);
         g.fillRect(13, 49, line, 2);
         g.fillRect(-3, 47, 6, 6);
-        if (reward != null) {
-            g.setFont(BattleArena.PIXEL.deriveFont(23f));
-            int left = -g.getFontMetrics().stringWidth(reward)/2;
-            g.setColor(BattleArena.INK); g.drawString(reward, left+2, 83);
-            g.setColor(BattleArena.PALE); g.drawString(reward, left, 81);
-        }
         g.dispose();
     }
 
