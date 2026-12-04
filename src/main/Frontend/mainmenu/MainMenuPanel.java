@@ -1,6 +1,7 @@
 package Frontend.mainmenu;
 
 import javax.imageio.ImageIO;
+import Frontend.utils.MenuArtwork;
 import javax.sound.sampled.*;
 import javax.swing.*;
 import java.awt.*;
@@ -18,10 +19,6 @@ public final class MainMenuPanel extends JPanel {
     // ANDENG_PLAYER_PORTRAIT
     // Add Andeng's portrait to resources/assets/ui/main-menu/player-portrait.png
     private final BufferedImage portrait = loadImage(ART + "backgrounds/openingBg.png");
-
-    // ANDENG_MENU_BACKGROUND
-    // Add Andeng's background to resources/assets/ui/main-menu/menu-background.png
-    private final BufferedImage background = loadImage(ART + "menu-background.png");
 
     private final BufferedImage character = loadImage(ART + "menu-character.png");
 
@@ -61,7 +58,7 @@ public final class MainMenuPanel extends JPanel {
             portraitSlot.setIcon(new ImageIcon(scaled));
         }
 
-        username.setForeground(Color.WHITE);
+        username.setForeground(new Color(15, 19, 49));
         username.setFont(new Font(Font.MONOSPACED, Font.BOLD, 17));
         username.putClientProperty("html.disable", true);
 
@@ -85,11 +82,15 @@ public final class MainMenuPanel extends JPanel {
         top.add(actions, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
 
-        JLabel title = new JLabel(
-                "Ascend: Chronicles of Knowledge", SwingConstants.CENTER
-        );
-        title.setFont(new Font(Font.MONOSPACED, Font.BOLD, 28));
-        title.setForeground(Color.WHITE);
+        JPanel title = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                MenuArtwork.drawTitle(g, getWidth(), getHeight());
+            }
+        };
+        title.setOpaque(false);
+        title.getAccessibleContext().setAccessibleName("Ascend: Chronicles of Knowledge");
         add(title, BorderLayout.CENTER);
 
         // Bottom left: About Us. Bottom right: Play.
@@ -137,9 +138,7 @@ public final class MainMenuPanel extends JPanel {
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR
         );
 
-        if (background != null) {
-            g.drawImage(background, 0, 0, getWidth(), getHeight(), null);
-        }
+        MenuArtwork.drawCover(g, MenuArtwork.MENU, getWidth(), getHeight());
 
         if (character != null) {
             int height = Math.min(150, getHeight() / 4);

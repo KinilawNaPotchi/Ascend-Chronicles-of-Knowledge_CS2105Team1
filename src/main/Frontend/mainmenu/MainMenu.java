@@ -6,6 +6,7 @@ import Frontend.titlescreen.TitleScreenPanel;
 import Frontend.portalselection.PortalSelectionPanel;
 import Frontend.utils.FontManager;
 import Frontend.utils.GameButton;
+import Frontend.utils.MenuArtwork;
 import Frontend.story.OpeningStoryPanel;
 
 import javax.sound.sampled.Clip;
@@ -71,7 +72,7 @@ public class  MainMenu extends JFrame {
                 this::selectMathBoss
         );
 
-        content.add(new TitleScreenPanel(this::onTitleTap), "title");
+        content.add(new TitleScreenPanel(this::playTitleClick, this::openPlayerScreen), "title");
         content.add(new OpeningStoryPanel(this::finishOpeningStory), "opening-story");
         content.add(createSavedPlayerScreen(), "saved-player");
         content.add(signupPanel, "signup");
@@ -119,9 +120,8 @@ public class  MainMenu extends JFrame {
     }
 
     // Called when the player taps the title screen.
-    private void onTitleTap() {
+    private void playTitleClick() {
         menuPanel.playClick();
-        openPlayerScreen();
     }
 
     private void finishOpeningStory() {
@@ -148,9 +148,13 @@ public class  MainMenu extends JFrame {
     }
 
     private JPanel createSavedPlayerScreen() {
-        JPanel screen = new JPanel(new GridBagLayout());
-
-        // SAVED_PLAYER_BACKGROUND: Andeng's saved-player artwork can go here.
+        JPanel screen = new JPanel(new GridBagLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                MenuArtwork.drawCover(g, MenuArtwork.OPENING, getWidth(), getHeight());
+            }
+        };
         screen.setBackground(TITLE_BACKGROUND);
 
         JPanel options = new JPanel();
@@ -159,12 +163,12 @@ public class  MainMenu extends JFrame {
 
         JLabel title = new JLabel("ASCEND");
         title.setFont(FontManager.bold(48f));
-        title.setForeground(Color.WHITE);
+        title.setForeground(TITLE_BACKGROUND);
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         JLabel subtitle = new JLabel("Chronicles of Knowledge");
         subtitle.setFont(FontManager.regular(20f));
-        subtitle.setForeground(Color.WHITE);
+        subtitle.setForeground(TITLE_BACKGROUND);
         subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         continueButton.addActionListener(event -> {
@@ -173,10 +177,6 @@ public class  MainMenu extends JFrame {
         });
 
         JButton newGameButton = new JButton("New Game");
-        newGameButton.addActionListener(event -> {
-            menuPanel.playClick();
-            showSignupScreen();
-        });
         newGameButton.addActionListener(event -> {
             menuPanel.playClick();
             showSignupScreen();
