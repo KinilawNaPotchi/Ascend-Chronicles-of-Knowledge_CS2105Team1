@@ -1,7 +1,7 @@
 package Frontend.portalselection;
 
-import Frontend.utils.BossArtwork;
 import Frontend.utils.GameButton;
+import Frontend.utils.MenuArtwork;
 import backend.battle.SaveManager.BossProgress;
 import backend.model.BossManager;
 import backend.model.Category;
@@ -10,13 +10,10 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
-import java.awt.geom.Path2D;
-import java.awt.image.BufferedImage;
 import java.util.function.BiConsumer;
 
 public final class BossSelectionPanel extends JPanel {
     private static final Color SKY = new Color(15, 19, 49);
-    private static final Color SILHOUETTE = new Color(62, 62, 85);
     private final JLabel title = new JLabel("", SwingConstants.CENTER);
     private final BossManager roster = new BossManager();
     private final BossMap map;
@@ -52,6 +49,12 @@ public final class BossSelectionPanel extends JPanel {
         });
     }
 
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        MenuArtwork.drawCover(g, MenuArtwork.BOSS_PORTAL, getWidth(), getHeight());
+    }
+
     public void showCategory(Category next, BossProgress progress) {
         if (category != next) {
             var bosses = roster.getBosses(next);
@@ -79,7 +82,7 @@ public final class BossSelectionPanel extends JPanel {
 
         BossMap(BiConsumer<Category, Integer> onBossSelected) {
             setLayout(null);
-            setBackground(SKY);
+            setOpaque(false);
 
             for (int index = 0; index < bosses.length; index++) {
                 int bossNumber = index + 1;
@@ -158,9 +161,8 @@ public final class BossSelectionPanel extends JPanel {
 
     private class BossButton extends JButton {
         private final int number;
-        private BufferedImage portrait;
-        private String name;
-        private BufferedImage shadow;
+        private BossPlatformArtwork artwork;
+        private String name = "";
 
         BossButton(int number) {
             this.number = number;
@@ -174,14 +176,7 @@ public final class BossSelectionPanel extends JPanel {
 
         void setBoss(Category category, String bossName) {
             name = bossName;
-            portrait = BossArtwork.portrait(category, number);
-            shadow = new BufferedImage(portrait.getWidth(), portrait.getHeight(), BufferedImage.TYPE_INT_ARGB);
-            Graphics2D g = shadow.createGraphics();
-            g.drawImage(portrait, 0, 0, null);
-            g.setComposite(AlphaComposite.SrcIn);
-            g.setColor(SILHOUETTE);
-            g.fillRect(0, 0, shadow.getWidth(), shadow.getHeight());
-            g.dispose();
+            artwork = new BossPlatformArtwork(category, number);
         }
 
         @Override
@@ -194,32 +189,7 @@ public final class BossSelectionPanel extends JPanel {
             boolean revealed = progress.allows(number);
             boolean cleared = number <= progress.cleared();
 
-            // Floating island: pointed rock underneath an oval platform.
-            Path2D rock = new Path2D.Double();
-            rock.moveTo(20, 111);
-            rock.lineTo(44, 137);
-            rock.lineTo(68, 132);
-            rock.lineTo(88, 150);
-            rock.lineTo(111, 134);
-            rock.lineTo(132, 138);
-            rock.lineTo(160, 111);
-            rock.closePath();
-            g.setColor(new Color(62, 56, 103));
-            g.fill(rock);
-
-            g.setColor(new Color(130, 127, 184));
-            g.fillOval(19, 96, 142, 32);
-            g.setColor(cleared ? new Color(121, 232, 182) : new Color(189, 199, 255));
-            g.drawOval(19, 96, 142, 32);
-
-            if (portrait != null) {
-                BufferedImage image = revealed ? portrait : shadow;
-                double scale = Math.min(108.0 / image.getWidth(), 88.0 / image.getHeight());
-                int w = (int) Math.round(image.getWidth() * scale);
-                int h = (int) Math.round(image.getHeight() * scale);
-                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-                g.drawImage(image, (180 - w) / 2, 105 - h, w, h, this);
-            }
+            if (artwork != null) artwork.paint(g, revealed);
 
             String label = revealed ? name : "Locked";
             g.setFont(getFont().deriveFont(Font.PLAIN, 12f));

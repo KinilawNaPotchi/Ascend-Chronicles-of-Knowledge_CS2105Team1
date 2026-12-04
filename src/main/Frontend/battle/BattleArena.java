@@ -77,11 +77,11 @@ final class BattleArena extends JPanel {
     private BattleFinale finale;
     private long summaryStarted;
 
-    BattleArena(Category category) throws IOException {
+    BattleArena(Category category, int number) throws IOException {
         this.category = category;
         background = loadImage("backgrounds/mathBattleBg.png");
         heroSprite = sprite("mainCharacter/firstStageBattle.png");
-        bossSprite = category == Category.MATHEMATICS ? sprite("boss/bossMath1.png") : null;
+        bossSprite = sprite("boss/boss" + category.portalName() + number + ".png");
         String platformFile = "charactersPlatformContainer.png";
         platformSprite = trimSprite(BattleTextPanel.loadArtwork(platformFile), platformFile);
         healthFrame = loadHealthFrame();
