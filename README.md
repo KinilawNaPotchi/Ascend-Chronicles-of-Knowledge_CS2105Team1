@@ -1,7 +1,7 @@
 # ✦ CHRONICLES OF KNOWLEDGE
 ### A Turn-Based Educational Adventure Game
 
-*Recover your memories. Challenge your knowledge. Uncover the truth.*
+**Recover your memories. Challenge your knowledge. Uncover the truth.**
 
 ---
 
@@ -32,38 +32,41 @@ But there is more to this journey than meets the eye. Every recovered fragment b
 
 ---
 
-##  The Three Dimensions
+## The Three Dimensions
 
 Each dimension presents a different academic challenge, environment, and guardian.
 
 ### 1. Mathematics Dimension
+
 **Theme:** Cosmic / Universe
 
 A mysterious dimension inspired by the vastness of the universe, filled with celestial bodies, constellations, and cosmic energy.
 
-- **Guardian:** Infinity
+- **Guardian:** Infinitra
 - **Weapon:** Star
 - **Challenge:** Mathematics questions
 
 Prove your logical thinking and problem-solving abilities against a guardian who embodies the concept of infinity.
 
 ### 2. Science Dimension
+
 **Theme:** Futuristic / Robotics
 
 A technologically advanced dimension characterized by sleek white environments, futuristic laboratories, and sophisticated machinery.
 
-- **Guardian:** The Automaton
+- **Guardian:** GENEXIS
 - **Weapon:** Missile
 - **Challenge:** Science questions
 
 Put your understanding of scientific concepts to the test against a highly advanced robotic guardian.
 
 ### 3. Programming Dimension
+
 **Theme:** Artificial Intelligence / Digital World
 
 A digital dimension inspired by modern AI assistants, featuring corrupted interfaces, virtual environments, and unexpected system errors.
 
-- **Guardian:** The Glitch
+- **Guardian:** ChatWise
 - **Weapon:** Error
 - **Challenge:** Programming questions
 
@@ -71,7 +74,7 @@ Navigate the digital chaos and challenge an AI-inspired guardian whose responses
 
 ---
 
-##  Gameplay
+## Gameplay
 
 **Chronicles of Knowledge** uses a turn-based, question-driven battle system.
 
@@ -95,17 +98,17 @@ As players advance through the dimensions, the challenges become increasingly di
 
 ---
 
-##  Storyline
+## Storyline
 
 Once, there existed a being with extraordinary intelligence and knowledge beyond the comprehension of ordinary life.
 
-However, an entity known as **The Shatterer** feared the consequences of allowing a single being to possess such immense knowledge.
+However, an entity known as **The Cosmic Arbiter** feared the consequences of allowing a single being to possess such immense knowledge.
 
 To preserve what it believed to be the balance of the universe, the entity shattered the being's memories into three fragments and scattered them across different dimensions.
 
 Stripped of their memories and physical form, the being awakens as a spirit in the Consciousness Realm.
 
-With the guidance of a mysterious guardian, the player must travel through the three dimensions, overcome their guardians, and recover the fragments of their forgotten past.
+With the guidance of a mysterious guardian named **Remnis**, the player must travel through the three dimensions, overcome their guardians, and recover the fragments of their forgotten past.
 
 But as the memories return, a greater mystery begins to unfold.
 
@@ -113,7 +116,7 @@ But as the memories return, a greater mystery begins to unfold.
 
 ---
 
-##  Educational Objectives
+## Educational Objectives
 
 The game aims to make learning more engaging through interactive gameplay and knowledge-based challenges.
 
@@ -129,14 +132,14 @@ By integrating academic questions into an adventure-style game, players can prac
 
 ---
 
-##  Technologies Used
+## Technologies Used
 
 - **Java** – Primary programming language
-- **[Add GUI Framework, if applicable]** – User interface development
 - **[Add other libraries or tools used]** – Additional project functionality
 
+---
 
-##  Development Team
+## Development Team
 
 Developed by:
 
@@ -151,7 +154,20 @@ Developed by:
 
 ---
 
-##  Project Information
+## Development Schedule
+
+| **Week** | **Activity** | **Expected Output** |
+|---|---|---|
+| Week 1 (October 6, 2026) | Brainstormed project concepts, titles, and storyboards based on Java and Object-Oriented Programming principles. | Initial project concepts, proposed titles, and storyboards. |
+| Week 2 (November 3, 2026) | Received project approval and identified the need for further research. Developed the initial storyline, characters, and game concept. | Approved project proposal and initial game concept. |
+| Week 3 (November 8–9, 2026) | **Day 1:** Started backend development and conceptualized the frontend design. **Day 2:** Completed the opening and ending cutscene scripts, character dialogues, and battle scripts. Gathered supporting research evidence for the project's rationale. | **Day 1:** Initial backend implementation and frontend design concept. **Day 2:** Completed initial game scripts and supporting research materials. |
+| Week 4 (November 19, 2026) | Finalized character designs, drafted the game interface, and conducted initial testing through the terminal. | Finalized character designs, initial interface layout, and tested game prototype. |
+| Week 5 (November 25–26, 2026) | Incorporated visual assets, including fonts and images, refined game mechanics, and developed the game's sound design. | Integrated visual and audio assets and improved game mechanics. |
+| Week 6 (December 4–5, 2026) | Enhanced visual and audio effects, refined sound effects and graphics, and updated the game logo. | Improved visual and audio presentation, updated game logo, and enhanced game assets. |
+
+---
+
+## Project Information
 
 | Detail | Description |
 |---|---|
@@ -168,8 +184,6 @@ Developed by:
 ## License
 
 This project was developed for educational purposes as part of an academic programming project.
-
-
 
 ---
 
