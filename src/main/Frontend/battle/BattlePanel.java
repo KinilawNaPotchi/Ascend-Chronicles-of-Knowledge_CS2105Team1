@@ -2,6 +2,7 @@ package Frontend.battle;
 
 import backend.battle.BattleManager.Effect;
 import backend.battle.BattleManager.Skill;
+import backend.battle.MatchSummary;
 import backend.battle.SaveManager;
 import backend.model.Boss;
 import backend.model.Category;
@@ -11,34 +12,59 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import static Frontend.battle.BattleArena.*;
 
 /** Single-use battle card. Create and display on Swing's event thread. */
 public final class BattlePanel extends JPanel {
     public enum Outcome { VICTORY, DEFEAT, LEFT }
-    private enum Mode { DIALOGUE, READING, ANSWERING, RESOLVING, SKILLS, RESULT }
+    private enum Mode { ENTRANCE, OPENING, READING, ANSWERING, RESOLVING, FEEDBACK, SKILLS, FINALE, SUMMARY, RESULT }
+    private static final long ENTRANCE_NANOS = TimeUnit.MILLISECONDS.toNanos(1100);
+    private static final long CHARACTER_INTERVAL = TimeUnit.MILLISECONDS.toNanos(32);
+    // Give the full line the same three-second reading time as the terminal story.
+    private static final long FULL_LINE_HOLD = TimeUnit.SECONDS.toNanos(3);
+    private static final long ANSWER_RESULT_HOLD = TimeUnit.SECONDS.toNanos(3);
+    private static final int HEADER_SIZE = 26;
+    private static final Color TIMER_GREEN = new Color(17, 95, 45), TIMER_BLUE = new Color(21, 71, 150),
+            TIMER_VIOLET = new Color(101, 40, 150), TIMER_RED = new Color(164, 33, 40);
+    private static final Color STONE_TEXT = new Color(26, 31, 41);
+    private static final Color STONE_ACCENT = new Color(44, 58, 29);
     final BattleArena arena;
     private final BattleSession session;
     private final Consumer<Outcome> onExit;
     private final Category category;
     private final int number;
-    private final JLabel heading = label("", 17, MINT);
-    private final JLabel choicesHeading = label("Actions", 16, GOLD);
-    private final JLabel clock = label("", 18, GOLD);
+    private final JLabel heading = label("", HEADER_SIZE, STONE_ACCENT);
+    private final JLabel choicesHeading = label("Actions", HEADER_SIZE, STONE_ACCENT);
+    private final JLabel readClock = timerLabel("Reading time remaining");
+    private final JLabel answerClock = timerLabel("Answer time elapsed");
     private final JTextArea prompt = new JTextArea();
+    private final JTextArea turnDetails = new JTextArea();
+    private final AnswerVerdict verdict = new AnswerVerdict();
+    private final CardLayout questionCards = new CardLayout();
+    private final JPanel questionBody = new JPanel(questionCards);
     private final JPanel actions = new JPanel();
+    private final JPanel actionPage = new JPanel(new GridBagLayout());
     private final JScrollPane answerScroll;
+    private final JPanel top = new JPanel(new BorderLayout(14, 0));
+    private final JPanel questionHeader = new JPanel(new BorderLayout(12, 0));
+    private final BattleDeck deck;
     private final Timer pulse;
     private final JButton leave;
+    private final List<String> closingLines = new ArrayList<>();
     private CompletableFuture<Void> advance;
-    private Mode mode = Mode.DIALOGUE;
+    private CompletableFuture<Void> feedbackHold;
+    private Mode mode = Mode.ENTRANCE;
     private Outcome outcome;
-    private String bossName, heroName, question, lastAnswer, reward;
+    private MatchSummary summary;
+    private String bossName, heroName, question, reward;
     private long clockOrigin, previewEnd;
+    private long entranceStarted, nextCharacterAt, lineHoldUntil, feedbackUntil;
     private boolean started, closed;
     private int turn;
 
@@ -52,59 +78,107 @@ public final class BattlePanel extends JPanel {
         setPreferredSize(new Dimension(960, 580));
         setBackground(INK);
 
-        JPanel top = new JPanel(new BorderLayout(14, 0));
+        top.setVisible(false);
         top.setBackground(INK); top.setBorder(new EmptyBorder(7, 14, 7, 12));
         String dimension = category.name().charAt(0) + category.name().substring(1).toLowerCase(Locale.ROOT);
         top.add(label(dimension + "   /   Guardian " + number, 19, PALE), BorderLayout.WEST);
-        clock.setIcon(new Hourglass());
-        clock.setHorizontalAlignment(SwingConstants.RIGHT);
-        top.add(clock, BorderLayout.CENTER);
         leave = button("Leave", this::exit);
         top.add(leave, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
         add(arena, BorderLayout.CENTER);
 
-        JPanel deck = new JPanel(new GridLayout(1, 2, 4, 0));
-        deck.setBackground(MINT.darker());
-        deck.setBorder(BorderFactory.createMatteBorder(3, 0, 0, 0, MINT));
-        deck.setPreferredSize(new Dimension(0, 180));
-        prompt.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 17));
-        prompt.setForeground(PALE); prompt.setBackground(PANEL);
-        prompt.setEditable(false); prompt.setLineWrap(true); prompt.setWrapStyleWord(true);
+        questionHeader.setOpaque(false);
+        questionHeader.add(readClock, BorderLayout.WEST);
+        questionHeader.add(heading, BorderLayout.CENTER);
+        styleBody(prompt);
+        styleBody(turnDetails);
         prompt.setMargin(new Insets(0,0,2,6));
-        deck.add(section(heading, scroller(prompt)));
+        verdict.setForeground(STONE_TEXT);
+        questionBody.setOpaque(false);
+        questionBody.add(scroller(prompt), "question");
+        questionBody.add(verdict, "verdict");
+        // Bounds of the flat stone faces in the quarter-size PNGs, inside the moss and margins.
+        var questionPanel = new BattleTextPanel("questionContainer.png", new Rectangle(32, 40, 736, 328),
+                questionHeader, questionBody);
         actions.setLayout(new BoxLayout(actions, BoxLayout.Y_AXIS));
-        actions.setBackground(PANEL);
-        JPanel actionPage = new JPanel(new BorderLayout());
-        actionPage.setBackground(PANEL); actionPage.add(actions, BorderLayout.NORTH);
+        actions.setOpaque(false);
+        actionPage.setOpaque(false);
+        GridBagConstraints rows = new GridBagConstraints();
+        rows.weightx = 1;
+        rows.fill = GridBagConstraints.HORIZONTAL;
+        actionPage.add(actions, rows);
         answerScroll = scroller(actionPage);
         answerScroll.getViewport().addChangeListener(e -> resizeChoices());
-        deck.add(section(choicesHeading, answerScroll));
-        add(deck, BorderLayout.SOUTH);
-        pulse = new Timer(24, e -> { arena.tick(); updateClock(); });
+        JPanel answerHeader = new JPanel();
+        answerHeader.setLayout(new BoxLayout(answerHeader, BoxLayout.LINE_AXIS));
+        answerHeader.setOpaque(false);
+        choicesHeading.setMinimumSize(new Dimension(0, choicesHeading.getPreferredSize().height));
+        answerHeader.add(choicesHeading);
+        answerHeader.add(Box.createHorizontalStrut(6));
+        answerHeader.add(answerClock);
+        var choicesPanel = new BattleTextPanel("choicesContainer.png", new Rectangle(20, 40, 731, 553),
+                answerHeader, answerScroll);
+        deck = new BattleDeck(questionPanel, choicesPanel);
+        deck.setVisible(false);
+        arena.installDeck(deck);
+        pulse = new Timer(24, e -> tick());
         addHierarchyListener(e -> {
             if ((e.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) == 0) return;
             if (isShowing() && !started && !closed) {
                 started = true;
+                entranceStarted = System.nanoTime();
                 pulse.start();
-                session.start(this.category, this.number);
             } else if (!isShowing() && started) {
                 close();
             }
         });
     }
 
-    private static JPanel section(JLabel title, Component body) {
-        JPanel box = new JPanel(new BorderLayout(0, 8));
-        box.setBackground(PANEL); box.setBorder(new EmptyBorder(10,16,10,12));
-        box.add(title, BorderLayout.NORTH); box.add(body, BorderLayout.CENTER);
-        return box;
+    private void tick() {
+        if (mode == Mode.SUMMARY) {
+            arena.repaint();
+            return;
+        }
+        long now = System.nanoTime();
+        if (mode == Mode.FINALE && arena.finaleFinished(now)) {
+            showSummary();
+            return;
+        }
+        if (mode == Mode.ENTRANCE) {
+            double progress = Math.min(1, (double) (now - entranceStarted) / ENTRANCE_NANOS);
+            arena.setEntranceProgress(progress);
+            if (progress == 1) {
+                mode = Mode.OPENING;
+                session.start(category, number, entranceStarted);
+            }
+        } else if (mode == Mode.OPENING && advance != null) {
+            if (lineHoldUntil == 0 && now - nextCharacterAt >= 0) {
+                if (arena.revealCharacter()) lineHoldUntil = now + FULL_LINE_HOLD;
+                nextCharacterAt = Math.max(now, nextCharacterAt + CHARACTER_INTERVAL);
+            } else if (lineHoldUntil != 0 && now - lineHoldUntil >= 0) {
+                advance.complete(null);
+                advance = null;
+            }
+        }
+        deck.tick(now);
+        if (feedbackHold != null && now - feedbackUntil >= 0) {
+            feedbackHold.complete(null);
+            feedbackHold = null;
+        }
+        if (mode == Mode.ANSWERING) {
+            for (Component c : actions.getComponents()) {
+                if (c instanceof ChoiceButton b) b.updateHover(now);
+            }
+        }
+        arena.tick();
+        updateClock();
     }
 
     private static JScrollPane scroller(Component component) {
         JScrollPane pane = new JScrollPane(component, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
                 JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        pane.setBorder(null); pane.getViewport().setBackground(PANEL);
+        pane.setBorder(null); pane.setOpaque(false); pane.getViewport().setOpaque(false);
+        pane.getViewport().setScrollMode(JViewport.SIMPLE_SCROLL_MODE);
         pane.getVerticalScrollBar().setUnitIncrement(18);
         return pane;
     }
@@ -115,6 +189,24 @@ public final class BattlePanel extends JPanel {
         return label;
     }
 
+    private static JLabel timerLabel(String description) {
+        JLabel timer = label("", 36, TIMER_RED);
+        timer.setIcon(new Hourglass());
+        timer.setOpaque(false);
+        timer.setVisible(false);
+        timer.getAccessibleContext().setAccessibleDescription(description);
+        return timer;
+    }
+
+    private static void styleBody(JTextArea body) {
+        body.setFont(BODY_FONT);
+        body.setForeground(STONE_TEXT);
+        body.setOpaque(false);
+        body.setEditable(false);
+        body.setLineWrap(true);
+        body.setWrapStyleWord(true);
+    }
+
     private static JButton button(String text, Runnable run) {
         JButton b = new JButton(text);
         styleButton(b, run);
@@ -122,7 +214,10 @@ public final class BattlePanel extends JPanel {
     }
 
     private static void styleButton(JButton b, Runnable run) {
-        b.setFont(PIXEL.deriveFont(b.getFont().getSize2D()));
+        b.setFont(PIXEL.deriveFont(16f)); b.setForeground(PALE); b.setBackground(INK);
+        b.setOpaque(true);
+        b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0,3,1,0,LILAC),
+                new EmptyBorder(3,10,3,10)));
         b.addActionListener(e -> run.run());
     }
 
@@ -134,10 +229,21 @@ public final class BattlePanel extends JPanel {
 
     private void page(Mode next, String title, String body, String actionTitle) {
         mode = next;
-        leave.setEnabled(next != Mode.RESOLVING && outcome == null);
+        arena.setDialogue(null);
+        top.setVisible(true);
+        deck.setVisible(true);
+        questionHeader.setVisible(next != Mode.FEEDBACK);
+        questionCards.show(questionBody, next == Mode.FEEDBACK ? "verdict" : "question");
+        JComponent answerBody = next == Mode.FEEDBACK ? turnDetails : actionPage;
+        if (answerScroll.getViewport().getView() != answerBody) answerScroll.setViewportView(answerBody);
+        answerScroll.setVisible(next != Mode.READING);
+        answerScroll.getVerticalScrollBar().setValue(0);
+        leave.setEnabled(next != Mode.RESOLVING && next != Mode.FEEDBACK && outcome == null);
         heading.setText(title); prompt.setText(body); prompt.setCaretPosition(0);
         choicesHeading.setText(actionTitle);
-        actions.removeAll(); actions.revalidate(); actions.repaint();
+        actions.removeAll();
+        if (actions.getLayout() instanceof ChoiceLayout) actions.setLayout(new BoxLayout(actions, BoxLayout.Y_AXIS));
+        actions.revalidate(); actions.repaint();
         updateClock();
     }
 
@@ -155,39 +261,36 @@ public final class BattlePanel extends JPanel {
     }
 
     CompletableFuture<Void> dialogue(String text) {
-        page(Mode.DIALOGUE, outcome == null ? "Encounter" : resultTitle(), text, "Dialogue");
+        if (outcome != null) {
+            // Collect both speakers before presenting the ending, including any shard award.
+            closingLines.add(text);
+            return CompletableFuture.completedFuture(null);
+        }
         advance = new CompletableFuture<>();
-        var line = advance;
-        action("Continue", () -> {
-            if (!line.isDone()) { actions.removeAll(); actions.repaint(); line.complete(null); }
-        }).requestFocusInWindow();
-        return line;
+        arena.beginTyping(text);
+        nextCharacterAt = System.nanoTime();
+        lineHoldUntil = 0;
+        return advance;
     }
 
     void preview(String text) {
         turn++;
+        arena.showMeters();
         question = text;
         previewEnd = 0;
-        page(Mode.READING, "Turn " + turn + "   /   Question", text, "Reading phase");
-        actions.add(label("Choices appear after reading.", 16, PALE));
-        if (lastAnswer != null) {
-            actions.add(Box.createVerticalStrut(10));
-            JTextArea recap = new JTextArea(lastAnswer);
-            recap.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
-            recap.setForeground(PALE); recap.setOpaque(false);
-            recap.setLineWrap(true); recap.setWrapStyleWord(true); recap.setEditable(false);
-            actions.add(recap);
-        }
+        clockOrigin = System.nanoTime();
+        page(Mode.READING, "Question " + turn, text, "");
+        deck.slideIn(System.nanoTime());
     }
 
     void previewDeadline(long deadline) { previewEnd = deadline; updateClock(); }
 
     void answerPrompt(List<String> choices) {
         if (mode != Mode.ANSWERING) clockOrigin = System.nanoTime();
-        page(Mode.ANSWERING, "Turn " + turn + "   /   Question", question, "Your answer");
+        page(Mode.ANSWERING, "Question " + turn, question, choices.isEmpty() ? "Answer" : "Choices");
         if (choices.isEmpty()) {
             JTextField input = new JTextField();
-            input.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 18));
+            input.setFont(BODY_FONT);
             actions.add(input);
             Runnable submit = () -> {
                 if (input.getText().isBlank()) { input.requestFocusInWindow(); return; }
@@ -197,10 +300,11 @@ public final class BattlePanel extends JPanel {
             action("Submit answer", submit);
             input.requestFocusInWindow();
         } else {
+            actions.setLayout(new ChoiceLayout());
             for (int i = 0; i < choices.size(); i++) {
                 String key = String.valueOf((char) ('a'+i));
                 ChoiceButton b = new ChoiceButton(key, choices.get(i), () -> answer(key));
-                addAction(b);
+                actions.add(b);
                 if (i == 0) b.requestFocusInWindow();
             }
             resizeChoices();
@@ -209,49 +313,8 @@ public final class BattlePanel extends JPanel {
     }
 
     private void resizeChoices() {
-        int width = answerScroll.getViewport().getExtentSize().width;
-        boolean changed = false;
-        if (width > 0) for (Component c : actions.getComponents()) {
-            if (c instanceof ChoiceButton choice && choice.fit(width)) changed = true;
-        }
-        if (changed) {
-            actions.invalidate();
-            actions.revalidate();
-        }
-    }
-
-    private static final class ChoiceButton extends JButton {
-        private final JLabel letter;
-        private final JTextArea words = new JTextArea() {
-            @Override public boolean contains(int x, int y) { return false; }
-        };
-        private int measuredWidth;
-
-        ChoiceButton(String key, String text, Runnable submit) {
-            styleButton(this, submit);
-            setLayout(new BorderLayout(8, 0));
-            letter = label(key.toUpperCase(Locale.ROOT), getFont().getSize(), getForeground());
-            add(letter, BorderLayout.WEST);
-            words.setForeground(getForeground()); words.setOpaque(false);
-            words.setEditable(false); words.setFocusable(false);
-            words.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, getFont().getSize()));
-            words.setLineWrap(true); words.setWrapStyleWord(true); words.setText(text);
-            add(words, BorderLayout.CENTER);
-            getAccessibleContext().setAccessibleName(key + ". " + text);
-        }
-
-        boolean fit(int width) {
-            if (measuredWidth == width) return false;
-            measuredWidth = width;
-            Insets edge = getInsets();
-            int available = width - edge.left - edge.right - letter.getPreferredSize().width - 8;
-            words.setSize(Math.max(1, available), Short.MAX_VALUE);
-            int height = edge.top + edge.bottom + Math.max(words.getPreferredSize().height, letter.getPreferredSize().height);
-            setPreferredSize(new Dimension(1, height));
-            setMinimumSize(new Dimension(1, height));
-            setMaximumSize(new Dimension(Integer.MAX_VALUE, height));
-            return true;
-        }
+        if (actions.getLayout() instanceof ChoiceLayout layout)
+            layout.fit(actions, answerScroll.getViewport().getExtentSize());
     }
 
     private void answer(String value) {
@@ -264,9 +327,11 @@ public final class BattlePanel extends JPanel {
     void skillPrompt() {
         arena.ready();
         page(Mode.SKILLS, "Skill ready", "Use your charge now or keep it for a later turn.", "Choose a skill");
-        action("Heal", () -> skill(Skill.HEAL)).requestFocusInWindow();
-        action("Damage", () -> skill(Skill.DAMAGE));
+        SkillButton heal = new SkillButton(Skill.HEAL, () -> skill(Skill.HEAL));
+        addAction(heal);
+        addAction(new SkillButton(Skill.DAMAGE, () -> skill(Skill.DAMAGE)));
         action("Skip", () -> skill(Skill.SKIP));
+        heal.requestFocusInWindow();
     }
 
     private void skill(Skill choice) {
@@ -275,12 +340,18 @@ public final class BattlePanel extends JPanel {
         session.skill(choice);
     }
 
-    CompletableFuture<Void> attack(boolean correct, String solution, int damage) {
+    record AnswerPresentation(CompletableFuture<Void> impact, CompletableFuture<Void> resultShown) {}
+
+    AnswerPresentation attack(boolean correct, String solution, int damage) {
         String feedback = correct ? bossName + " loses " + damage + " HP."
                 : "The answer was " + solution + ". " + heroName + " loses " + damage + " HP.";
-        lastAnswer = (correct ? "Correct. " : "Incorrect. ") + feedback;
-        page(Mode.RESOLVING, correct ? "Correct" : "Incorrect", feedback, "Attack");
-        return arena.animate(correct ? Motion.STAR : Motion.SIGIL, !correct, damage);
+        verdict.setText(correct ? "Correct!" : "Incorrect.");
+        page(Mode.FEEDBACK, "", "", "Turn details");
+        turnDetails.setText(feedback);
+        turnDetails.setCaretPosition(0);
+        feedbackHold = new CompletableFuture<>();
+        feedbackUntil = System.nanoTime() + ANSWER_RESULT_HOLD;
+        return new AnswerPresentation(arena.animate(correct ? Motion.STAR : Motion.SIGIL, !correct, damage), feedbackHold);
     }
 
     CompletableFuture<Void> effect(Effect effect, int amount) {
@@ -299,7 +370,14 @@ public final class BattlePanel extends JPanel {
             case CORRUPTION_ENDED -> { motion = Motion.EXPIRE; arena.corruption(0); text = "Runtime Corruption expired."; }
             default -> throw new IllegalArgumentException("Unknown effect " + effect);
         }
-        if (mode == Mode.ANSWERING) choicesHeading.setText("Your answer   /   " + text);
+        if (mode == Mode.OPENING) arena.setDialogue(text);
+        else if (mode == Mode.ANSWERING) choicesHeading.setText("Your answer   /   " + text);
+        else if (mode == Mode.FEEDBACK) {
+            // A passive can fire after impact, while the question stone still shows the answer result.
+            choicesHeading.setText("Battle effect");
+            turnDetails.insert(text + "\n", 0);
+            turnDetails.setCaretPosition(0);
+        }
         else page(Mode.RESOLVING, "Battle effect", text, "Skill effect");
         return arena.animate(motion, onHero, amount);
     }
@@ -309,15 +387,25 @@ public final class BattlePanel extends JPanel {
         leave.setEnabled(false);
     }
 
-    private String resultTitle() { return outcome == Outcome.VICTORY ? "Victory" : "Defeat"; }
-
     void shard(int level) { reward = "Shard obtained. You reached level " + level + "!"; }
 
-    void finishResult() {
-        if (outcome == null) return;
-        String summary = outcome == Outcome.VICTORY ? "You defeated " + bossName + "!" : bossName + " defeated you.";
-        page(Mode.RESULT, resultTitle(), reward == null ? summary : summary + "\n" + reward, "Encounter complete");
-        action("Return", this::exit).requestFocusInWindow();
+    void finishResult(MatchSummary summary) {
+        if (closed || this.summary != null) return;
+        this.summary = summary;
+        mode = Mode.FINALE;
+        top.setVisible(false);
+        deck.setVisible(false);
+        arena.showFinale(new BattleFinale(outcome == Outcome.VICTORY, reward, closingLines, System.nanoTime()));
+        revalidate();
+    }
+
+    private void showSummary() {
+        mode = Mode.SUMMARY;
+        var results = new BattleSummaryPanel(bossName, number, summary, this::exit);
+        arena.showSummary(results);
+        revalidate();
+        repaint();
+        results.focusMainMenu();
     }
 
     void message(String title, String text) {
@@ -327,16 +415,32 @@ public final class BattlePanel extends JPanel {
 
     private void updateClock() {
         boolean reading = mode == Mode.READING, answering = mode == Mode.ANSWERING;
-        clock.setVisible(reading || answering);
-        if (!clock.isVisible()) return;
+        readClock.setVisible(reading);
+        answerClock.setVisible(answering);
+        if (!reading && !answering) return;
+        JLabel clock = reading ? readClock : answerClock;
         long now = System.nanoTime();
+        long elapsed = Math.max(0, now - clockOrigin);
+        clock.setForeground(reading
+                ? (elapsed / TimeUnit.MILLISECONDS.toNanos(500) % 2 == 0 ? TIMER_RED : Color.WHITE)
+                : answerTimerColor(elapsed));
         long seconds = reading ? Math.max(0, previewEnd - now + 999_999_999L) / 1_000_000_000L
-                : Math.max(0, now - clockOrigin) / 1_000_000_000L;
+                : TimeUnit.NANOSECONDS.toSeconds(elapsed);
         String time = reading && previewEnd == 0 ? "…" : "%d:%02d".formatted(seconds/60, seconds%60);
-        clock.setText((reading ? "Read  " : "Answer  ") + time);
+        clock.setText(time);
     }
 
-    void leaveWindow() { if (leave.isEnabled() || mode == Mode.RESULT) exit(); }
+    private static Color answerTimerColor(long elapsed) {
+        if (elapsed <= TimeUnit.SECONDS.toNanos(10)) return TIMER_GREEN;
+        if (elapsed <= TimeUnit.SECONDS.toNanos(30)) return TIMER_BLUE;
+        if (elapsed <= TimeUnit.SECONDS.toNanos(60)) return TIMER_VIOLET;
+        return TIMER_RED;
+    }
+
+    void leaveWindow() {
+        if (mode == Mode.FINALE) showSummary();
+        else if (leave.isEnabled() || mode == Mode.RESULT || mode == Mode.SUMMARY) exit();
+    }
 
     private void exit() {
         if (closed) return;
@@ -348,6 +452,7 @@ public final class BattlePanel extends JPanel {
         if (closed) return;
         closed = true;
         pulse.stop(); session.close(); arena.cancel();
+        if (feedbackHold != null) feedbackHold.cancel(false);
         if (advance != null) advance.cancel(false);
     }
 
@@ -355,7 +460,7 @@ public final class BattlePanel extends JPanel {
         public int getIconWidth() { return 18; }
         public int getIconHeight() { return 18; }
         public void paintIcon(Component c, Graphics g, int x, int y) {
-            g.setColor(GOLD);
+            g.setColor(c.getForeground());
             g.fillRect(x+1,y,14,3); g.fillRect(x+1,y+15,14,3);
             for (int row=0; row<6; row++) {
                 int inset = Math.min(row,5-row)*2;
