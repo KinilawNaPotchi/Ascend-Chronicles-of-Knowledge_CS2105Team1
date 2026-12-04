@@ -1,9 +1,17 @@
 package backend.model;
 
+public enum Category {
+    MATHEMATICS("Math"),
+    SCIENCE("Science"),
+    PROGRAMMING("Programming");
 
-public enum Category{
-    MATHEMATICS,
-    SCIENCE,
-    PROGRAMMING
+    private final String portalName;
+
+    Category(String portalName) {
+        this.portalName = portalName;
+    }
+
+    public String portalName() {
+        return portalName;
+    }
 }
-

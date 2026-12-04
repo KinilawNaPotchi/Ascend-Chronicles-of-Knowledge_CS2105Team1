@@ -31,10 +31,10 @@ final class BattleArena extends JPanel {
     private int heroHP, bossHP, heroMax, bossMax, skill, misses, special, burn, corruption;
     private boolean hasSpecial, initialized, burning, corruptionBoss;
 
-    BattleArena(Category category) throws IOException {
+    BattleArena(Category category, int number) throws IOException {
         this.category = category;
         heroSprite = sprite("mainCharacter/firstStageBattle.png");
-        bossSprite = category == Category.MATHEMATICS ? sprite("boss/bossMathIntegral.png") : null;
+        bossSprite = sprite("boss/boss" + category.portalName() + number + ".png");
         setOpaque(true);
     }
 

@@ -47,7 +47,7 @@ public final class BattlePanel extends JPanel {
         this.onExit = onExit;
         this.category = category;
         this.number = number;
-        arena = new BattleArena(category);
+        arena = new BattleArena(category, number);
         session = new BattleSession(this, saves);
         setPreferredSize(new Dimension(960, 580));
         setBackground(INK);

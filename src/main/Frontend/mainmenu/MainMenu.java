@@ -1,6 +1,13 @@
 package Frontend.mainmenu;
 
-import Frontend.mathportal.MathPortalPanel;
+import Frontend.portalselection.BossPortalPanel;
+import Frontend.battle.BattlePanel;
+import Frontend.battle.BattleScreen;
+import backend.battle.SaveManager;
+import backend.model.Category;
+import java.nio.file.Path;
+import java.util.EnumMap;
+import java.util.UUID;
 import Frontend.playerprofile.ProfileScreenPanel;
 import Frontend.titlescreen.TitleScreenPanel;
 import Frontend.portalselection.PortalSelectionPanel;
@@ -40,7 +47,7 @@ public class MainMenu extends JFrame {
 
     private final ProfileScreenPanel signupPanel;
     private final MainMenuPanel menuPanel;
-    private final MathPortalPanel mathPortalPanel;
+    private final EnumMap<Category, BossPortalPanel> portals = new EnumMap<>(Category.class);
 
     public MainMenu() {
         super("Ascend: Chronicles of Knowledge");
@@ -67,12 +74,6 @@ public class MainMenu extends JFrame {
                 this::backFromSignup
         );
 
-        mathPortalPanel = new MathPortalPanel(
-                profile,
-                this::backFromMathPortal,
-                this::selectMathBoss
-        );
-
         content.add(
                 new TitleScreenPanel(this::playTitleClick, this::openPlayerScreen),
                 "title"
@@ -95,7 +96,12 @@ public class MainMenu extends JFrame {
 
         content.add(menuPanel, "menu");
         content.add(createPortalScreen(), "portals");
-        content.add(mathPortalPanel, "math");
+        for (Category category : Category.values()) {
+            BossPortalPanel portal = new BossPortalPanel(category, profile, this::backFromPortal,
+                    number -> selectBoss(category, number));
+            portals.put(category, portal);
+            content.add(portal, category.name());
+        }
 
         setContentPane(content);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -233,6 +239,10 @@ public class MainMenu extends JFrame {
     }
 
     private void startGameFromSignup() {
+        profile.remove("battleSaveId");
+        profile.remove("mathBossesDefeated");
+        profile.remove("scienceBossesDefeated");
+        profile.remove("programmingBossesDefeated");
         menuPanel.playClick();
         screens.show(content, "opening-story");
         getRootPane().setDefaultButton(null);
@@ -259,13 +269,9 @@ public class MainMenu extends JFrame {
         return new PortalSelectionPanel(
                 mathButton,
                 menuPanel::playPortalSelectionSound,
-                this::showMathPortal,
-                () -> JOptionPane.showMessageDialog(
-                        this, "The Science portal is coming soon."
-                ),
-                () -> JOptionPane.showMessageDialog(
-                        this, "The Programming portal is coming soon."
-                ),
+                () -> showPortal(Category.MATHEMATICS),
+                () -> showPortal(Category.SCIENCE),
+                () -> showPortal(Category.PROGRAMMING),
                 () -> {
                     menuPanel.playBackSound();
                     showMainMenu();
@@ -279,28 +285,40 @@ public class MainMenu extends JFrame {
         SwingUtilities.invokeLater(mathButton::requestFocusInWindow);
     }
 
-    private void backFromMathPortal() {
+    private void backFromPortal() {
         menuPanel.playBackSound();
         showPortalSelection();
     }
 
-    private void showMathPortal() {
-        screens.show(content, "math");
+    private void showPortal(Category category) {
+        screens.show(content, category.name());
         getRootPane().setDefaultButton(null);
-        SwingUtilities.invokeLater(mathPortalPanel::focusCurrentBoss);
+        SwingUtilities.invokeLater(portals.get(category)::focusCurrentBoss);
     }
 
-    private void selectMathBoss(int bossNumber) {
+    private void selectBoss(Category category, int number) {
         menuPanel.playPortalSelectionSound();
-
-        // MATH_BATTLE: Open the selected boss battle here.
-        // Record a victory only after the battle screen reports a win.
-        JOptionPane.showMessageDialog(
-                this,
-                "Selected Math Boss " + bossNumber,
-                "Mathematics Portal",
-                JOptionPane.INFORMATION_MESSAGE
-        );
+        String saveId = profile.get("battleSaveId", "");
+        if (saveId.isEmpty()) {
+            saveId = UUID.randomUUID().toString();
+            profile.put("battleSaveId", saveId);
+        }
+        SaveManager saves = new SaveManager(Path.of("saves", "gui", saveId));
+        try {
+            if (!saves.accountExists()) {
+                String username = profile.get("username", "Player");
+                saves.newGame(username, profile.getInt("age", 0), username, false);
+            }
+            BossPortalPanel portal = portals.get(category);
+            BattleScreen.open(this, category, number, saves, outcome -> {
+                if (outcome == BattlePanel.Outcome.VICTORY) {
+                    portal.recordBossVictory(number);
+                }
+                portal.focusCurrentBoss();
+            });
+        } catch (java.io.UncheckedIOException failure) {
+            JOptionPane.showMessageDialog(this, failure.getMessage(), "Battle save", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     public static void main(String[] args) {
