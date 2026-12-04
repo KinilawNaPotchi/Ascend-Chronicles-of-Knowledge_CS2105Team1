@@ -1,6 +1,7 @@
 package Frontend.portalselection;
 
 import javax.swing.*;
+import javax.swing.plaf.basic.BasicButtonUI;
 import java.awt.*;
 import java.awt.event.HierarchyEvent;
 import java.net.URL;
@@ -154,7 +155,7 @@ public final class PortalSelectionPanel extends JPanel {
 
         JButton back = new JButton("Back");
 
-        back.setFont(FontManager.regular(20f));
+        back.setFont(FontManager.regular(back.getFont().getSize2D()));
         back.addActionListener(event -> onBack.run());
 
         JPanel footer = new JPanel(
@@ -254,6 +255,8 @@ public final class PortalSelectionPanel extends JPanel {
             Runnable action
     ) {
 
+        // The floating island icon supplies this button's artwork.
+        button.setUI(new BasicButtonUI());
         button.setFont(FontManager.bold(20f));
         button.setForeground(Color.WHITE);
 

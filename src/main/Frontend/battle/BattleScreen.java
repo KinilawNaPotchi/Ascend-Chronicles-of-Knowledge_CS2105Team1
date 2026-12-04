@@ -1,6 +1,7 @@
 package Frontend.battle;
 
 import backend.battle.SaveManager;
+import Frontend.utils.GameButton;
 import backend.model.Category;
 import javax.swing.*;
 import java.awt.*;
@@ -20,6 +21,7 @@ public final class BattleScreen {
             SwingUtilities.invokeLater(() -> open(owner, category, bossNumber, saves, onExit));
             return;
         }
+        GameButton.installGameStyle();
         JDialog window = new JDialog(owner, "Ascend • Guardian encounter", Dialog.ModalityType.DOCUMENT_MODAL);
         try {
             BattlePanel panel = new BattlePanel(category, bossNumber, saves, outcome -> {

@@ -122,10 +122,7 @@ public final class BattlePanel extends JPanel {
     }
 
     private static void styleButton(JButton b, Runnable run) {
-        b.setFont(PIXEL.deriveFont(16f)); b.setForeground(PALE); b.setBackground(INK);
-        b.setOpaque(true);
-        b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0,3,1,0,LILAC),
-                new EmptyBorder(3,10,3,10)));
+        b.setFont(PIXEL.deriveFont(b.getFont().getSize2D()));
         b.addActionListener(e -> run.run());
     }
 
@@ -233,11 +230,11 @@ public final class BattlePanel extends JPanel {
         ChoiceButton(String key, String text, Runnable submit) {
             styleButton(this, submit);
             setLayout(new BorderLayout(8, 0));
-            letter = label(key.toUpperCase(Locale.ROOT), 16, GOLD);
+            letter = label(key.toUpperCase(Locale.ROOT), getFont().getSize(), getForeground());
             add(letter, BorderLayout.WEST);
-            words.setForeground(PALE); words.setOpaque(false);
+            words.setForeground(getForeground()); words.setOpaque(false);
             words.setEditable(false); words.setFocusable(false);
-            words.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 15));
+            words.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, getFont().getSize()));
             words.setLineWrap(true); words.setWrapStyleWord(true); words.setText(text);
             add(words, BorderLayout.CENTER);
             getAccessibleContext().setAccessibleName(key + ". " + text);

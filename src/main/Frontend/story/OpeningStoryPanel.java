@@ -82,7 +82,7 @@ public final class OpeningStoryPanel extends JPanel {
         dialogueBox.add(speaker, BorderLayout.NORTH);
         dialogueBox.add(dialogue, BorderLayout.CENTER);
 
-        next.setFont(FontManager.bold(20f));
+        next.setFont(FontManager.bold(next.getFont().getSize2D()));
         next.addActionListener(event -> {
             if (slide == LINES.length - 1) {
                 reset();

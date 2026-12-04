@@ -1,5 +1,7 @@
 package Frontend.mathportal;
 
+import Frontend.utils.GameButton;
+
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ComponentAdapter;
@@ -10,6 +12,7 @@ import java.net.URL;
 import java.util.function.IntConsumer;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
+import Frontend.utils.GameButton;
 
 public class MathPortalPanel extends JPanel {
     public static final String PROGRESS_KEY = "mathBossesDefeated";
@@ -39,7 +42,7 @@ public class MathPortalPanel extends JPanel {
         map = new BossMap(onBossSelected);
         add(map, BorderLayout.CENTER);
 
-        JButton back = new JButton("Back");
+        JButton back = new GameButton("Back");
         back.addActionListener(event -> onBack.run());
 
         JPanel footer = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
