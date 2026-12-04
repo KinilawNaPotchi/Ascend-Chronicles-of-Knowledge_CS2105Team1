@@ -12,11 +12,15 @@ public class GameButton extends JButton {
     private static final String IMAGE_PATH =
             "/assets/placeholders/buttonContainer.png";
 
-    private static final URL IMAGE_URL = GameButton.class.getResource(IMAGE_PATH);
+    private static final ImageIcon FRAME = loadFrame();
 
-    private static final ImageIcon FRAME = IMAGE_URL != null
-            ? new ImageIcon(IMAGE_URL)
-            : new ImageIcon(new File("resources" + IMAGE_PATH).getPath());
+    private static ImageIcon loadFrame() {
+        URL resource = GameButton.class.getResource(IMAGE_PATH);
+        if (resource != null) {
+            return new ImageIcon(resource);
+        }
+        return new ImageIcon(new File("resources" + IMAGE_PATH).getPath());
+    }
 
     public GameButton(String text) {
         super(text);
