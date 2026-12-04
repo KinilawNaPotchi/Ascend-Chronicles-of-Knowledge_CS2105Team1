@@ -1,10 +1,13 @@
 package Frontend.battle;
 
+import Frontend.mainmenu.MainMenu;
+import Frontend.utils.FontManager;
 import backend.battle.SaveManager;
-import Frontend.utils.GameButton;
 import backend.model.Category;
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.ActionEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
@@ -21,27 +24,47 @@ public final class BattleScreen {
             SwingUtilities.invokeLater(() -> open(owner, category, bossNumber, saves, onExit));
             return;
         }
-        GameButton.installGameStyle();
-        JDialog window = new JDialog(owner, "Ascend • Guardian encounter", Dialog.ModalityType.DOCUMENT_MODAL);
+        GraphicsConfiguration screen = owner != null ? owner.getGraphicsConfiguration()
+                : GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
+        JDialog window = new JDialog(owner, "Ascend • Guardian encounter", Dialog.ModalityType.DOCUMENT_MODAL, screen);
+        window.setUndecorated(true);
         try {
             BattlePanel panel = new BattlePanel(category, bossNumber, saves, outcome -> {
                 window.dispose();
                 onExit.accept(outcome);
+                if (outcome != BattlePanel.Outcome.LEFT) returnToMainMenu(owner);
             });
-            window.setContentPane(panel);
-            window.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+            window.setContentPane(panel);            window.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
             window.addWindowListener(new WindowAdapter() {
                 @Override public void windowClosing(WindowEvent e) { panel.leaveWindow(); }
             });
-            window.setMinimumSize(new Dimension(720, 440));
-            window.pack();
-            window.setLocationRelativeTo(owner);
+            JRootPane root = window.getRootPane();
+            root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "leaveBattle");
+            root.getActionMap().put("leaveBattle", new AbstractAction() {
+                @Override public void actionPerformed(ActionEvent e) { panel.leaveWindow(); }
+            });
+            window.setBounds(screen.getBounds());
             window.setVisible(true);
         } catch (IOException e) {
             window.dispose();
             JOptionPane.showMessageDialog(owner, e.getMessage(), "Battle artwork", JOptionPane.ERROR_MESSAGE);
             onExit.accept(BattlePanel.Outcome.LEFT);
         }
+    }
+
+    private static void returnToMainMenu(Window owner) {
+        for (Window window = owner; window != null; window = window.getOwner()) {
+            if (window instanceof MainMenu menu) {
+                menu.showMainMenu();
+                menu.setVisible(true);
+                menu.toFront();
+                return;
+            }
+        }
+        FontManager.applyGlobalFont();
+        MainMenu menu = new MainMenu();
+        menu.showMainMenu();
+        menu.setVisible(true);
     }
 
     public static void main(String[] args) {

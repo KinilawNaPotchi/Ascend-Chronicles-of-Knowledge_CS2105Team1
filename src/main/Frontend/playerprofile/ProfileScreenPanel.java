@@ -2,6 +2,8 @@ package Frontend.playerprofile;
 
 import Frontend.utils.GameButton;
 import Frontend.utils.MenuArtwork;
+import backend.battle.SaveManager;
+import java.io.UncheckedIOException;
 import javax.swing.*;
 import java.awt.*;
 import java.util.prefs.BackingStoreException;
@@ -16,7 +18,7 @@ public class ProfileScreenPanel extends JPanel {
     );
     private final JTextField ageField = new JTextField(20);
 
-    public ProfileScreenPanel(Preferences profile, Runnable onStart, Runnable onBack) {
+    public ProfileScreenPanel(Preferences profile, SaveManager saves, Runnable onStart, Runnable onBack) {
         setLayout(new GridBagLayout());
         setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
 
@@ -38,8 +40,7 @@ public class ProfileScreenPanel extends JPanel {
         addField(form, 2, "Age", ageField);
 
         JButton startButton = new GameButton("Start Game");
-        startButton.addActionListener(event -> saveProfile(profile, onStart));
-        // Pressing Enter in the age field submits through the same button handler.
+        startButton.addActionListener(event -> saveProfile(profile, saves, onStart));
         ageField.addActionListener(event -> startButton.doClick());
 
         JButton backButton = new GameButton("Back");
@@ -50,9 +51,10 @@ public class ProfileScreenPanel extends JPanel {
         buttons.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         // Returning players can go back without replacing their saved profile.
-        if (!profile.get("username", "").isEmpty()) {
-            buttons.add(backButton);
-        }
+        buttons.add(backButton);
+        addHierarchyListener(event -> {
+            if (isShowing()) backButton.setVisible(saves.accountExists());
+        });
         buttons.add(startButton);
 
         page.add(form);
@@ -146,8 +148,7 @@ public class ProfileScreenPanel extends JPanel {
         ageField.addKeyListener(typingListener);
     }
 
-    private void saveProfile(Preferences profile, Runnable onStart) {
-        // Validate both inputs before attempting to replace the saved profile.
+    private void saveProfile(Preferences profile, SaveManager saves, Runnable onStart) {
         String username = usernameField.getText().trim();
         if (username.isEmpty() || username.length() > 24) {
             JOptionPane.showMessageDialog(this, "Enter a username with 1 to 24 characters.");
@@ -167,10 +168,11 @@ public class ProfileScreenPanel extends JPanel {
             return;
         }
 
-        if (!profile.get("username", "").isEmpty()) {
+        boolean replace = saves.accountExists();
+        if (replace || !profile.get("username", "").isEmpty()) {
             int choice = JOptionPane.showConfirmDialog(
                     this,
-                    "Replace your current player profile?",
+                    "Start a new game and replace your current player and boss progress?",
                     "New Game",
                     JOptionPane.YES_NO_OPTION
             );
@@ -180,13 +182,19 @@ public class ProfileScreenPanel extends JPanel {
         }
 
         try {
+            saves.newGame(username, age, username, replace);
+        } catch (UncheckedIOException error) {
+            JOptionPane.showMessageDialog(this, error.getMessage(), "Player save", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        try {
             profile.put("username", username);
             profile.put("gender", (String) genderField.getSelectedItem());
             profile.putInt("age", age);
+            profile.remove("mathBossesDefeated");
             profile.flush();
         } catch (BackingStoreException | SecurityException exception) {
-            JOptionPane.showMessageDialog(this, "The game couldn't save your profile.");
-            return;
+            JOptionPane.showMessageDialog(this, "Your game was saved. The menu preferences could not be saved.");
         }
 
         // Reset the form and advance only after the preferences have been saved.

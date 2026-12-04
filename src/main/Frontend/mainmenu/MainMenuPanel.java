@@ -37,7 +37,7 @@ public final class MainMenuPanel extends JPanel {
     private Clip portalSelection;
     private boolean audioLoaded;
 
-    public MainMenuPanel(Preferences profile, JButton playButton, Runnable onPlay, Runnable onMusicChanged) {
+    public MainMenuPanel(JButton playButton, Runnable onPlay, Runnable onMusicChanged) {
         this.onMusicChanged = onMusicChanged;
         setLayout(new BorderLayout(16, 16));
         setBackground(new Color(23, 29, 45));
@@ -112,15 +112,17 @@ public final class MainMenuPanel extends JPanel {
         footer.add(playButton, BorderLayout.EAST);
         add(footer, BorderLayout.SOUTH);
 
-        // Read the saved username each time the menu opens, including after sign-up.
         addHierarchyListener(event -> {
             if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
                 if (isShowing()) {
-                    username.setText(profile.get("username", ""));
                     loadAudio();
                 }
             }
         });
+    }
+
+    public void setPlayerName(String name) {
+        username.setText(name);
     }
 
     private static JPanel row(int alignment) {

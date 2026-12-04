@@ -2,7 +2,9 @@ package backend.battle;
 
 import backend.model.Category;
 
+import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Random;
 import java.util.function.LongSupplier;
@@ -17,6 +19,7 @@ public class BattleManager {
     private final SaveManager saves;
     private SaveManager.Player player;
     private final List<Integer> shownQuestionIds = new ArrayList<>();
+    private final EnumMap<QuestionDifficulty, MatchSummary.Score> scores = new EnumMap<>(QuestionDifficulty.class);
     private final LongSupplier clock;
     private final Random random;
     private BattleView view;
@@ -28,6 +31,7 @@ public class BattleManager {
     private BattleQuestion question;
     private Phase phase = Phase.FINISHED;
     private long phaseStarted;
+    private long matchStarted;
     private long lastBurnUpdate;
 
     public BattleManager(BattleResourceManager resourceManager) {
@@ -47,12 +51,21 @@ public class BattleManager {
 
     /** Call battle commands and updateTime on one UI/event thread. */
     public boolean startBattle(Category category, int bossNumber, BattleView view) {
+        return startBattle(category, bossNumber, view, clock.getAsLong());
+    }
+
+    /** Include a staged entrance by supplying its start time from the same monotonic clock. */
+    public boolean startBattle(Category category, int bossNumber, BattleView view, long startedAt) {
         player = saves.currentPlayer();
         if (!saves.progress(category).allows(bossNumber)) return false;
         this.category = category;
         this.bossNumber = bossNumber;
         this.view = view;
         shownQuestionIds.clear();
+        matchStarted = startedAt;
+        for (QuestionDifficulty difficulty : QuestionDifficulty.values()) {
+            scores.put(difficulty, new MatchSummary.Score(0, 0));
+        }
         characterName = player.characterName();
         health = new BattleHealth(characterName, player.level(), category, bossNumber);
         view.showDialogue(resourceManager.getBossBeforeDialog(category, bossNumber));
@@ -63,19 +76,22 @@ public class BattleManager {
     }
 
     private void showStatusAndNextQuestion() {
-        view.showStatus(combat.status(characterName));
         if (health.isBattleOver()) {
             phase = Phase.FINISHED;
             String bossName = health.getBossName();
             boolean playerWon = health.isBossDefeated();
+            MatchSummary summary = new MatchSummary(playerWon, Duration.ofNanos(clock.getAsLong() - matchStarted), scores);
+            view.showStatus(combat.status(characterName));
             SaveManager.Victory victory = playerWon ? saves.recordVictory(player.saveId(), category, bossNumber) : null;
             view.showBattleEnd(bossName, playerWon);
             for (String dialogue : resourceManager.getEndDialogue(category, bossName, characterName, playerWon)) {
                 view.showDialogue(dialogue);
             }
             if (victory != null && victory.shardAwarded()) view.showShard(victory.level());
+            view.showMatchSummary(summary);
             return;
         }
+        view.showStatus(combat.status(characterName));
         question = questionSearch(category, bossNumber);
         phase = Phase.PREVIEW;
         view.showPreview(question.question());
@@ -134,6 +150,9 @@ public class BattleManager {
             return;
         }
         boolean correct = result == AnswerResult.CORRECT;
+        var difficulty = QuestionDifficulty.ofQuestion(question.id());
+        var previous = scores.get(difficulty);
+        scores.put(difficulty, new MatchSummary.Score(previous.correct() + (correct ? 1 : 0), previous.answered() + 1));
         int damage = combat.dealAnswerDamage(correct, enteredAt - phaseStarted);
         view.showAnswerResult(result, question, damage);
         combat.updateMeters(correct);
@@ -195,6 +214,7 @@ public class BattleManager {
                          int burnTicksLeft, int corruptionTurns) {}
 
     public interface BattleView {
+        default void showMatchSummary(MatchSummary summary) {}
         void showDialogue(String dialogue);
         void showStatus(Status status);
         void showBattleEnd(String bossName, boolean playerWon);

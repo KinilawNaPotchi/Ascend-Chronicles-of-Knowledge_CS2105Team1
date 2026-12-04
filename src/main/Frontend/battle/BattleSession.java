@@ -2,6 +2,7 @@ package Frontend.battle;
 
 import backend.battle.BattleManager;
 import backend.battle.BattleResourceManager;
+import backend.battle.MatchSummary;
 import backend.battle.SaveManager;
 import backend.model.Boss;
 import backend.model.BossManager;
@@ -24,6 +25,7 @@ final class BattleSession implements BattleManager.BattleView {
     private final BattleManager battle;
     private ScheduledFuture<?> deadline;
     private boolean resolvingAnswer;
+    private CompletableFuture<Void> resultShown;
 
     BattleSession(BattlePanel panel, SaveManager saves) {
         this.panel = panel;
@@ -31,7 +33,7 @@ final class BattleSession implements BattleManager.BattleView {
         battle = new BattleManager(new BattleResourceManager(), saves);
     }
 
-    void start(Category category, int number) {
+    void start(Category category, int number, long entranceStarted) {
         command(() -> {
             if (!saves.accountExists()) {
                 ui(() -> panel.message("Player save required", "Create a player in TerminalGame, then open this encounter again."));
@@ -41,7 +43,7 @@ final class BattleSession implements BattleManager.BattleView {
             Boss boss = new BossManager().getBoss(category, number);
             var hero = new MainCharacter(player.characterName(), player.level());
             ui(() -> panel.prepare(hero, boss));
-            if (!battle.startBattle(category, number, this)) {
+            if (!battle.startBattle(category, number, this, entranceStarted)) {
                 ui(() -> panel.message("Encounter locked", "Defeat the previous guardian in this dimension first."));
             }
         });
@@ -70,8 +72,6 @@ final class BattleSession implements BattleManager.BattleView {
                 if (battle.getPhase() == BattleManager.Phase.PREVIEW) ui(() -> panel.previewDeadline(due));
                 deadline = worker.schedule(() -> runCommand(battle::updateTime),
                         Math.max(0, due - System.nanoTime()), TimeUnit.NANOSECONDS);
-            } else if (battle.getPhase() == BattleManager.Phase.FINISHED) {
-                ui(panel::finishResult);
             }
         } catch (CancellationException ignored) {
             // Closing the screen releases any pending presentation.
@@ -123,6 +123,7 @@ final class BattleSession implements BattleManager.BattleView {
     }
 
     @Override public void showPreview(String question) {
+        finishAnswerPresentation();
         resolvingAnswer = false;
         ui(() -> panel.preview(question));
     }
@@ -132,6 +133,7 @@ final class BattleSession implements BattleManager.BattleView {
     }
 
     @Override public void showSkillPrompt() {
+        finishAnswerPresentation();
         ui(panel::skillPrompt);
     }
 
@@ -141,7 +143,16 @@ final class BattleSession implements BattleManager.BattleView {
             return;
         }
         resolvingAnswer = true;
-        await(onScreen(() -> panel.attack(result == BattleManager.AnswerResult.CORRECT, q.answer(), damage)));
+        var presentation = onScreen(() -> panel.attack(result == BattleManager.AnswerResult.CORRECT, q.answer(), damage));
+        resultShown = presentation.resultShown();
+        await(presentation.impact());
+    }
+
+    private void finishAnswerPresentation() {
+        if (resultShown != null) {
+            await(resultShown);
+            resultShown = null;
+        }
     }
 
     @Override public void showEffect(BattleManager.Effect effect, int amount) {
@@ -153,10 +164,15 @@ final class BattleSession implements BattleManager.BattleView {
     }
 
     @Override public void showBattleEnd(String boss, boolean won) {
+        finishAnswerPresentation();
         ui(() -> panel.result(boss, won));
     }
 
     @Override public void showShard(int level) {
         ui(() -> panel.shard(level));
+    }
+
+    @Override public void showMatchSummary(MatchSummary summary) {
+        ui(() -> panel.finishResult(summary));
     }
 }
