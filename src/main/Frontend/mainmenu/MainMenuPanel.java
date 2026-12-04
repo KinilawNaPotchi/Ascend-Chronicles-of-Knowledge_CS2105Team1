@@ -1,6 +1,5 @@
 package Frontend.mainmenu;
 
-import javax.imageio.ImageIO;
 import Frontend.utils.GameButton;
 import Frontend.utils.MenuArtwork;
 import javax.sound.sampled.*;
@@ -15,9 +14,7 @@ import java.nio.file.Path;
 import java.util.prefs.Preferences;
 
 public final class MainMenuPanel extends JPanel {
-    private static final String ART = "src/main/Frontend/assets/";
-
-    private final BufferedImage character = loadImage(ART + "menu-character.png");
+    private final BufferedImage character = MenuArtwork.load("mainCharacter/firstStage.png");
 
     // KAREN_ABOUT_US: Replace this text with Karen's finished introduction.
     private static final String ABOUT_US =
@@ -32,6 +29,7 @@ public final class MainMenuPanel extends JPanel {
             .node("ascend/chronicles-of-knowledge/settings");
 
     private final JLabel username = new JLabel();
+    private final JPanel footer = new JPanel(new BorderLayout());
     private final Runnable onMusicChanged;
     private Clip click;
     private Clip back;
@@ -48,7 +46,7 @@ public final class MainMenuPanel extends JPanel {
         // Scale the square portrait once and place it next to the saved username.
         JLabel portraitSlot = new JLabel();
         portraitSlot.setPreferredSize(new Dimension(48, 48));
-        BufferedImage portrait = loadImage("/assets/placeholders/playerProfile.png");
+        BufferedImage portrait = MenuArtwork.load("placeholders/playerProfile.png");
         if (portrait != null) {
             Image scaled = portrait.getScaledInstance(48, 48, Image.SCALE_REPLICATE);
             portraitSlot.setIcon(new ImageIcon(scaled, "Player portrait"));
@@ -63,7 +61,7 @@ public final class MainMenuPanel extends JPanel {
         player.add(username);
 
         // Upper right: settings.
-        JButton settingsButton = new JButton("Settings");
+        JButton settingsButton = new GameButton("Settings");
         settingsButton.addActionListener(event -> {
             playClick();
             showSettings();
@@ -97,7 +95,7 @@ public final class MainMenuPanel extends JPanel {
         add(title, BorderLayout.CENTER);
 
         // Bottom left: About Us. Bottom right: Play.
-        JButton aboutButton = new JButton("About Us");
+        JButton aboutButton = new GameButton("About Us");
         aboutButton.addActionListener(event -> {
             playClick();
             showText(this, "About Us", ABOUT_US);
@@ -108,7 +106,6 @@ public final class MainMenuPanel extends JPanel {
             onPlay.run();
         });
 
-        JPanel footer = new JPanel(new BorderLayout());
         footer.setOpaque(false);
         footer.add(aboutButton, BorderLayout.WEST);
         footer.add(playButton, BorderLayout.EAST);
@@ -148,7 +145,7 @@ public final class MainMenuPanel extends JPanel {
         if (character != null) {
             int height = Math.min(150, getHeight() / 4);
             int width = character.getWidth() * height / character.getHeight();
-            g.drawImage(character, 24, getHeight() - height - 64, width, height, null);
+            g.drawImage(character, 24, footer.getY() - height, width, height, null);
         }
 
         g.dispose();
@@ -160,7 +157,7 @@ public final class MainMenuPanel extends JPanel {
         options.add(audioSwitch("Music", "musicEnabled"));
         options.add(audioSwitch("Sound effects", "soundEffectsEnabled"));
 
-        JButton policiesButton = new JButton("Policies");
+        JButton policiesButton = new GameButton("Policies");
         policiesButton.addActionListener(event -> {
             playClick();
             showText(policiesButton, "Policies", POLICIES);
@@ -213,7 +210,7 @@ public final class MainMenuPanel extends JPanel {
     }
 
     private static class InfoPanel extends JPanel {
-        private static final BufferedImage FRAME = loadImage("/assets/placeholders/infoContainer.png");
+        private static final BufferedImage FRAME = MenuArtwork.load("placeholders/infoContainer.png");
 
         InfoPanel() {
             super(new BorderLayout(0, 12));
@@ -252,18 +249,6 @@ public final class MainMenuPanel extends JPanel {
         dialog.setResizable(false);
         dialog.setLocationRelativeTo(owner);
         dialog.setVisible(true);
-    }
-
-    private static BufferedImage loadImage(String path) {
-        URL resource = MainMenuPanel.class.getResource(path);
-        if (resource == null) return null;
-
-        try {
-            return ImageIO.read(resource);
-        } catch (IOException error) {
-            System.err.println("Could not load " + path + ": " + error.getMessage());
-            return null;
-        }
     }
 
     private void loadAudio() {
