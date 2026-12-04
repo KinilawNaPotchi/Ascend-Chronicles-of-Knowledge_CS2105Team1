@@ -5,6 +5,7 @@ import Frontend.playerprofile.ProfileScreenPanel;
 import Frontend.titlescreen.TitleScreenPanel;
 import Frontend.portalselection.PortalSelectionPanel;
 import Frontend.utils.FontManager;
+import Frontend.utils.GameButton;
 import Frontend.story.OpeningStoryPanel;
 
 import javax.sound.sampled.Clip;
@@ -184,10 +185,9 @@ public class  MainMenu extends JFrame {
         JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 12));
         buttons.setOpaque(false);
         buttons.setAlignmentX(Component.CENTER_ALIGNMENT);
-        buttons.setPreferredSize(new Dimension(220, 90));
-        buttons.setMaximumSize(new Dimension(220, 90));
         buttons.add(continueButton);
         buttons.add(newGameButton);
+        buttons.setMaximumSize(buttons.getPreferredSize());
 
         options.add(title);
         options.add(subtitle);
@@ -268,6 +268,7 @@ public class  MainMenu extends JFrame {
 
             // Apply Pixelify Sans throughout the game
             FontManager.applyGlobalFont();
+            GameButton.installGameStyle();
 
             new MainMenu().setVisible(true);
         });

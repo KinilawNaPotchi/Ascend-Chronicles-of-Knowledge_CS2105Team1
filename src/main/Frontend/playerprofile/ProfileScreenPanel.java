@@ -1,5 +1,6 @@
 package Frontend.playerprofile;
 
+import Frontend.utils.GameButton;
 import javax.swing.*;
 import java.awt.*;
 import java.util.prefs.BackingStoreException;
@@ -43,11 +44,11 @@ public class ProfileScreenPanel extends JPanel {
         addField(form, 1, "Gender", genderField);
         addField(form, 2, "Age", ageField);
 
-        JButton startButton = new JButton("Start Game");
+        JButton startButton = new GameButton("Start Game");
         startButton.addActionListener(event -> saveProfile(profile, onStart));
         ageField.addActionListener(event -> startButton.doClick());
 
-        JButton backButton = new JButton("Back");
+        JButton backButton = new GameButton("Back");
         backButton.addActionListener(event -> onBack.run());
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
