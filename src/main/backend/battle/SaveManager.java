@@ -36,6 +36,7 @@ public class SaveManager {
         private EnumSet<Category> defeatedFinalBosses = EnumSet.noneOf(Category.class);
 
         public UUID saveId() { return saveId; }
+        public String username() { return username; }
         public String characterName() { return characterName; }
         public int level() { return level; }
 
@@ -51,19 +52,34 @@ public class SaveManager {
     public Player newGame(String username, int age, String name, boolean replace) {
         return locked(() -> {
             if (!replace && Files.exists(playerFile)) throw new FileAlreadyExistsException(playerFile.toString());
-            Player player = new Player();
-            player.username = username;
-            player.age = age;
-            player.characterName = name == null ? "" : name.strip();
-            initialize(player);
-            return player;
+            return createPlayer(username, age, name, 0);
         });
     }
 
-    private void initialize(Player player) throws IOException {
+    /** Adopt a preferences-only menu profile when there is no shared save yet. */
+    public Player importMenuProfile(String username, int age, int mathCleared) {
+        return locked(() -> Files.exists(playerFile) ? loadPlayer()
+                : createPlayer(username, age, username, Math.max(0, Math.min(3, mathCleared))));
+    }
+
+    private Player createPlayer(String username, int age, String name, int mathCleared) throws IOException {
+        Player player = new Player();
+        player.username = username;
+        player.age = age;
+        player.characterName = name == null ? "" : name.strip();
+        if (mathCleared == 3) {
+            player.defeatedFinalBosses.add(Category.MATHEMATICS);
+            player.level = 2;
+        }
+        initialize(player, mathCleared);
+        return player;
+    }
+
+    private void initialize(Player player, int mathCleared) throws IOException {
         player.saveId = UUID.randomUUID();
         JsonObject unlocks = new JsonObject();
         for (Category category : Category.values()) unlocks.addProperty(category.name(), 1);
+        unlocks.addProperty(Category.MATHEMATICS.name(), Math.min(3, mathCleared + 1));
         // Publish the new player only after their own progress file exists.
         write(progressFile(player), unlocks);
         write(playerFile, player);
@@ -81,7 +97,7 @@ public class SaveManager {
         if (player == null) throw new IOException("Empty player save");
         if (activeId != null && !activeId.equals(player.saveId)) throw new IOException("The active save has changed");
         if (player.characterName == null) player.characterName = "";
-        if (player.saveId == null) initialize(player); // Original username/age/characterName format.
+        if (player.saveId == null) initialize(player, 0); // Original username/age/characterName format.
         int expectedLevel = 1 + player.defeatedFinalBosses.size();
         if (player.level != expectedLevel) {
             player.level = expectedLevel;
@@ -118,14 +134,17 @@ public class SaveManager {
         });
     }
 
-    public record BossProgress(int highestUnlocked) {
+    public record BossProgress(int highestUnlocked, boolean finalBossDefeated) {
+        public BossProgress(int highestUnlocked) { this(highestUnlocked, false); }
         public boolean allows(int bossNumber) { return bossNumber >= 1 && bossNumber <= highestUnlocked; }
+        public int cleared() { return finalBossDefeated ? 3 : highestUnlocked - 1; }
     }
 
     public BossProgress progress(Category category) {
         return locked(() -> {
-            JsonObject unlocks = readUnlocks(loadPlayer());
-            return new BossProgress(unlocks.get(category.name()).getAsInt());
+            Player player = loadPlayer();
+            JsonObject unlocks = readUnlocks(player);
+            return new BossProgress(unlocks.get(category.name()).getAsInt(), player.defeatedFinalBosses.contains(category));
         });
     }
 

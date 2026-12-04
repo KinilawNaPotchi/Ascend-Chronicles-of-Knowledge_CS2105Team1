@@ -24,12 +24,9 @@ public class BattleResourceManager {
 
     public int getQuestionID(Category category, int bossNumber, List<Integer> shownQuestionIds) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        int difficulty = switch (bossNumber) {
-            case 1 -> 1;
-            case 2 -> random.nextInt(100) < 70 ? 2 : 1;
-            case 3 -> random.nextInt(100) < 70 ? 3 : 2;
-            default -> throw new IllegalArgumentException("Invalid boss number: " + bossNumber);
-        };
+        List<QuestionDifficulty> banks = QuestionDifficulty.forBoss(bossNumber);
+        int bankIndex = banks.size() > 1 && random.nextInt(100) < 70 ? 1 : 0;
+        QuestionDifficulty difficulty = banks.get(bankIndex);
 
         List<Integer> allIds = new ArrayList<>(getQuestionBank(category, difficulty).keySet());
         List<Integer> unusedIds = new ArrayList<>(allIds);
@@ -67,23 +64,16 @@ public class BattleResourceManager {
             case 3 -> Category.PROGRAMMING;
             default -> throw new IllegalArgumentException("Invalid question ID: " + id);
         };
-        int difficulty = (id / 100) % 10;
-        JsonObject question = getQuestionBank(category, difficulty).get(id);
+        JsonObject question = getQuestionBank(category, QuestionDifficulty.ofQuestion(id)).get(id);
         if (question == null) {
             throw new IllegalArgumentException("No question with ID " + id);
         }
         return question;
     }
 
-    private Map<Integer, JsonObject> getQuestionBank(Category category, int difficulty) {
+    private Map<Integer, JsonObject> getQuestionBank(Category category, QuestionDifficulty difficulty) {
         String folder = getCategoryName(category).toLowerCase(Locale.ROOT);
-        String difficultyName = switch (difficulty) {
-            case 1 -> "Easy";
-            case 2 -> "Normal";
-            case 3 -> "Difficult";
-            default -> throw new IllegalArgumentException("Invalid question difficulty: " + difficulty);
-        };
-        Path file = Path.of("resources", "question-bank", folder, folder + difficultyName + ".json");
+        Path file = Path.of("resources", "question-bank", folder, folder + difficulty.label() + ".json");
         return questionBanks.computeIfAbsent(file, BattleResourceManager::readQuestionBank);
     }
 
