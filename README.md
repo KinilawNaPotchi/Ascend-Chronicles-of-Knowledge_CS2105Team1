@@ -134,9 +134,11 @@ By integrating academic questions into an adventure-style game, players can prac
 
 ## Technologies Used
 
-- **Java** – Primary programming language
-- **Libraries & Dependencies** – Additional project functionality
-| Library | Version | Purpose |
+- **Java** – Primary programming language.
+
+### Libraries and Dependencies
+
+| Library / API | Version | Purpose |
 |---|---|---|
 | Gson (`com.google.code.gson:gson`) | 2.13.2 | JSON parsing and serialization for game data and save files |
 | Java Swing / AWT | JDK 17 | Graphical user interface and rendering |
@@ -161,6 +163,7 @@ classDiagram
             -showPortalSelection()
             -selectMathBoss(number)
         }
+
         class MainMenuPanel {
             -settings: Preferences
             -onMusicChanged: Runnable
@@ -168,37 +171,44 @@ classDiagram
             +MainMenuPanel(...)
             -showSettings()
         }
+
         class ProfileScreenPanel {
             -usernameField: JTextField
             -ageField: JTextField
             +focusUsername()
             +setTypingSound(...)
         }
+
         class TitleScreenPanel {
             -backgroundImage: BufferedImage
             -titleImage: BufferedImage
             +TitleScreenPanel(onAdvance)
         }
+
         class OpeningStoryPanel {
             -slide: int
             +reset()
             +focusNext()
         }
+
         class PortalSelectionPanel {
             -portals: JButton[]
             -phase: double
             +PortalSelectionPanel(...)
         }
+
         class MathPortalPanel {
             -profile: Preferences
             -defeated: int
             +focusCurrentBoss()
             +recordBossVictory(number)
         }
+
         class BattleScreen {
             +open(owner, category, number, saves, onExit)
             +main(args)
         }
+
         class BattlePanel {
             -session: BattleSession
             -category: Category
@@ -207,6 +217,7 @@ classDiagram
             -answer(value)
             -exit()
         }
+
         class BattleSession {
             -battle: BattleManager
             -saves: SaveManager
@@ -216,6 +227,7 @@ classDiagram
             ~skill(choice)
             ~close()
         }
+
         class BattleArena {
             -category: Category
             -heroHP: int
@@ -225,6 +237,7 @@ classDiagram
             ~animate(motion, target, amount)
             ~cancel()
         }
+
         class FontManager {
             +loadFont(file, size) Font
             +regular(size) Font
@@ -232,7 +245,8 @@ classDiagram
             +applyGlobalFont()
         }
     }
-    namespace Backend_Battle {
+
+    namespace BackendBattle {
         class BattleManager {
             -resourceManager: BattleResourceManager
             -saves: SaveManager
@@ -242,6 +256,7 @@ classDiagram
             +chooseSkill(choice)
             +leaveBattle()
         }
+
         class BattleView {
             <<interface>>
             +showDialogue(text)
@@ -249,6 +264,7 @@ classDiagram
             +showPreview(question)
             +showBattleEnd(name, won)
         }
+
         class BattleHealth {
             -mainCharacter: MainCharacter
             -boss: Boss
@@ -256,6 +272,7 @@ classDiagram
             +healMainCharacter(amount) int
             +isBattleOver() boolean
         }
+
         class BattleCombat {
             -health: BattleHealth
             -skill: int
@@ -265,6 +282,7 @@ classDiagram
             ~useSkill(choice)
             ~finishTurn()
         }
+
         class BattleResourceManager {
             -questionBanks: Map
             +getQuestionID(category, number, shown) int
@@ -272,6 +290,7 @@ classDiagram
             +getAnswer(id) String
             +getBossBeforeDialog(category, number) String
         }
+
         class SaveManager {
             -folder: Path
             -activeId: UUID
@@ -280,6 +299,7 @@ classDiagram
             +currentPlayer() Player
             +recordVictory(id, category, number) Victory
         }
+
         class Player {
             -username: String
             -characterName: String
@@ -287,11 +307,13 @@ classDiagram
             +characterName() String
             +level() int
         }
+
         class Story {
             +lines(scene) List~Line~
         }
     }
-    namespace Backend_Model {
+
+    namespace BackendModel {
         class Character {
             -name: String
             -maxHP: int
@@ -300,32 +322,38 @@ classDiagram
             +heal(amount) int
             +isAlive() boolean
         }
+
         class MainCharacter {
             -level: int
             +MainCharacter(name, level)
             +displayDetails()
         }
+
         class Boss {
             -category: Category
             -finalBoss: boolean
             +getCategory() Category
             +isFinalBoss() boolean
         }
+
         class BossManager {
             -bosses: List~Boss~
             +getBosses(category) List~Boss~
             +getBoss(category, number) Boss
         }
+
         class Category {
             <<enumeration>>
             MATHEMATICS
             SCIENCE
             PROGRAMMING
         }
+
         class Main {
             +main(args)
         }
     }
+
     namespace Terminal {
         class TerminalGame {
             -resourceManager: BattleResourceManager
@@ -335,6 +363,7 @@ classDiagram
             +bossChoice(category)
             +showDialogue(text)
         }
+
         class PlayerAccount {
             +accountExists() boolean
             +createAccount(username, age, name)
@@ -343,40 +372,52 @@ classDiagram
 
     Character <|-- MainCharacter
     Character <|-- Boss
+
     BattleView <|.. BattleSession
     BattleView <|.. TerminalGame
+
     SaveManager *-- Player
     BossManager o-- Boss
     Boss --> Category
+
     BattleManager ..> BattleResourceManager
     BattleManager ..> SaveManager
     BattleManager *-- BattleHealth
     BattleManager *-- BattleCombat
+
     BattleHealth --> MainCharacter
     BattleHealth --> Boss
+
     BattleResourceManager ..> Category
     SaveManager ..> Category
+
     BattleSession --> BattleManager
     BattleSession --> SaveManager
     BattlePanel *-- BattleSession
     BattlePanel *-- BattleArena
     BattleScreen ..> BattlePanel
+
     MainMenu *-- MainMenuPanel
     MainMenu *-- ProfileScreenPanel
     MainMenu *-- TitleScreenPanel
     MainMenu *-- OpeningStoryPanel
     MainMenu *-- PortalSelectionPanel
     MainMenu *-- MathPortalPanel
+
     MathPortalPanel ..> BattleScreen
+
     TerminalGame ..> BattleManager
     TerminalGame ..> SaveManager
     TerminalGame ..> BattleResourceManager
     PlayerAccount ..> SaveManager
+
     Main ..> MainCharacter
+
     MainMenuPanel ..> FontManager
     PortalSelectionPanel ..> FontManager
     OpeningStoryPanel ..> FontManager
 ```
+
 
 *Shows main Java classes with selected attributes and methods; nested helper types and some signatures are omitted for readability.*
 
