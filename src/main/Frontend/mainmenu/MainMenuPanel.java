@@ -16,10 +16,6 @@ import java.util.prefs.Preferences;
 public final class MainMenuPanel extends JPanel {
     private static final String ART = "src/main/Frontend/assets/";
 
-    // ANDENG_PLAYER_PORTRAIT
-    // Add Andeng's portrait to resources/assets/ui/main-menu/player-portrait.png
-    private final BufferedImage portrait = loadImage(ART + "backgrounds/openingBg.png");
-
     private final BufferedImage character = loadImage(ART + "menu-character.png");
 
     // KAREN_ABOUT_US: Replace this text with Karen's finished introduction.
@@ -47,15 +43,13 @@ public final class MainMenuPanel extends JPanel {
         setBackground(new Color(23, 29, 45));
         setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
 
-        // Upper left: black portrait placeholder and read-only username.
+        // Scale the square portrait once and place it next to the saved username.
         JLabel portraitSlot = new JLabel();
-        portraitSlot.setOpaque(true);
-        portraitSlot.setBackground(Color.BLACK);
         portraitSlot.setPreferredSize(new Dimension(48, 48));
-
+        BufferedImage portrait = loadImage("/assets/placeholders/playerProfile.png");
         if (portrait != null) {
             Image scaled = portrait.getScaledInstance(48, 48, Image.SCALE_REPLICATE);
-            portraitSlot.setIcon(new ImageIcon(scaled));
+            portraitSlot.setIcon(new ImageIcon(scaled, "Player portrait"));
         }
 
         username.setForeground(new Color(15, 19, 49));
@@ -86,7 +80,14 @@ public final class MainMenuPanel extends JPanel {
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
-                MenuArtwork.drawTitle(g, getWidth(), getHeight());
+                // Center the title below the header. Side margins make it 15% smaller,
+                // and the upper half of this panel keeps it clear of the bottom buttons.
+                int margin = Math.round(getWidth() * 0.075f);
+                int width = getWidth() - 2 * margin;
+                int height = getHeight() / 2;
+                Graphics header = g.create(margin, 0, width, height);
+                MenuArtwork.drawTitle(header, width, height);
+                header.dispose();
             }
         };
         title.setOpaque(false);
