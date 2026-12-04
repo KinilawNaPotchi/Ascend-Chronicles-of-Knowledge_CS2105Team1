@@ -148,6 +148,238 @@ By integrating academic questions into an adventure-style game, players can prac
 
 **Requirements:** JDK 17+ and Maven. Gson is downloaded automatically through Maven.
 
+## UML Class Diagram
+
+```mermaid
+classDiagram
+    namespace Frontend {
+        class MainMenu {
+            -screens: CardLayout
+            -menuPanel: MainMenuPanel
+            -mathPortalPanel: MathPortalPanel
+            +MainMenu()
+            -showPortalSelection()
+            -selectMathBoss(number)
+        }
+        class MainMenuPanel {
+            -settings: Preferences
+            -onMusicChanged: Runnable
+            -click: Clip
+            +MainMenuPanel(...)
+            -showSettings()
+        }
+        class ProfileScreenPanel {
+            -usernameField: JTextField
+            -ageField: JTextField
+            +focusUsername()
+            +setTypingSound(...)
+        }
+        class TitleScreenPanel {
+            -backgroundImage: BufferedImage
+            -titleImage: BufferedImage
+            +TitleScreenPanel(onAdvance)
+        }
+        class OpeningStoryPanel {
+            -slide: int
+            +reset()
+            +focusNext()
+        }
+        class PortalSelectionPanel {
+            -portals: JButton[]
+            -phase: double
+            +PortalSelectionPanel(...)
+        }
+        class MathPortalPanel {
+            -profile: Preferences
+            -defeated: int
+            +focusCurrentBoss()
+            +recordBossVictory(number)
+        }
+        class BattleScreen {
+            +open(owner, category, number, saves, onExit)
+            +main(args)
+        }
+        class BattlePanel {
+            -session: BattleSession
+            -category: Category
+            -outcome: Outcome
+            +BattlePanel(category, number, saves, onExit)
+            -answer(value)
+            -exit()
+        }
+        class BattleSession {
+            -battle: BattleManager
+            -saves: SaveManager
+            -deadline: ScheduledFuture
+            ~start(category, number)
+            ~answer(text, time)
+            ~skill(choice)
+            ~close()
+        }
+        class BattleArena {
+            -category: Category
+            -heroHP: int
+            -bossHP: int
+            -pending: ArrayDeque
+            ~prepare(hero, boss)
+            ~animate(motion, target, amount)
+            ~cancel()
+        }
+        class FontManager {
+            +loadFont(file, size) Font
+            +regular(size) Font
+            +bold(size) Font
+            +applyGlobalFont()
+        }
+    }
+    namespace Backend_Battle {
+        class BattleManager {
+            -resourceManager: BattleResourceManager
+            -saves: SaveManager
+            -phase: Phase
+            +startBattle(category, number, view) boolean
+            +submitAnswer(response)
+            +chooseSkill(choice)
+            +leaveBattle()
+        }
+        class BattleView {
+            <<interface>>
+            +showDialogue(text)
+            +showStatus(status)
+            +showPreview(question)
+            +showBattleEnd(name, won)
+        }
+        class BattleHealth {
+            -mainCharacter: MainCharacter
+            -boss: Boss
+            +damageBoss(amount) int
+            +healMainCharacter(amount) int
+            +isBattleOver() boolean
+        }
+        class BattleCombat {
+            -health: BattleHealth
+            -skill: int
+            -burnTicksLeft: int
+            ~dealAnswerDamage(correct, elapsed) int
+            ~skillReady() boolean
+            ~useSkill(choice)
+            ~finishTurn()
+        }
+        class BattleResourceManager {
+            -questionBanks: Map
+            +getQuestionID(category, number, shown) int
+            +getQuestion(id) String
+            +getAnswer(id) String
+            +getBossBeforeDialog(category, number) String
+        }
+        class SaveManager {
+            -folder: Path
+            -activeId: UUID
+            +accountExists() boolean
+            +newGame(username, age, name, replace) Player
+            +currentPlayer() Player
+            +recordVictory(id, category, number) Victory
+        }
+        class Player {
+            -username: String
+            -characterName: String
+            -level: int
+            +characterName() String
+            +level() int
+        }
+        class Story {
+            +lines(scene) List~Line~
+        }
+    }
+    namespace Backend_Model {
+        class Character {
+            -name: String
+            -maxHP: int
+            -currentHP: int
+            +takeDamage(amount) int
+            +heal(amount) int
+            +isAlive() boolean
+        }
+        class MainCharacter {
+            -level: int
+            +MainCharacter(name, level)
+            +displayDetails()
+        }
+        class Boss {
+            -category: Category
+            -finalBoss: boolean
+            +getCategory() Category
+            +isFinalBoss() boolean
+        }
+        class BossManager {
+            -bosses: List~Boss~
+            +getBosses(category) List~Boss~
+            +getBoss(category, number) Boss
+        }
+        class Category {
+            <<enumeration>>
+            MATHEMATICS
+            SCIENCE
+            PROGRAMMING
+        }
+        class Main {
+            +main(args)
+        }
+    }
+    namespace Terminal {
+        class TerminalGame {
+            -resourceManager: BattleResourceManager
+            -saves: SaveManager
+            +main(args)
+            +play()
+            +bossChoice(category)
+            +showDialogue(text)
+        }
+        class PlayerAccount {
+            +accountExists() boolean
+            +createAccount(username, age, name)
+        }
+    }
+
+    Character <|-- MainCharacter
+    Character <|-- Boss
+    BattleView <|.. BattleSession
+    BattleView <|.. TerminalGame
+    SaveManager *-- Player
+    BossManager o-- Boss
+    Boss --> Category
+    BattleManager ..> BattleResourceManager
+    BattleManager ..> SaveManager
+    BattleManager *-- BattleHealth
+    BattleManager *-- BattleCombat
+    BattleHealth --> MainCharacter
+    BattleHealth --> Boss
+    BattleResourceManager ..> Category
+    SaveManager ..> Category
+    BattleSession --> BattleManager
+    BattleSession --> SaveManager
+    BattlePanel *-- BattleSession
+    BattlePanel *-- BattleArena
+    BattleScreen ..> BattlePanel
+    MainMenu *-- MainMenuPanel
+    MainMenu *-- ProfileScreenPanel
+    MainMenu *-- TitleScreenPanel
+    MainMenu *-- OpeningStoryPanel
+    MainMenu *-- PortalSelectionPanel
+    MainMenu *-- MathPortalPanel
+    MathPortalPanel ..> BattleScreen
+    TerminalGame ..> BattleManager
+    TerminalGame ..> SaveManager
+    TerminalGame ..> BattleResourceManager
+    PlayerAccount ..> SaveManager
+    Main ..> MainCharacter
+    MainMenuPanel ..> FontManager
+    PortalSelectionPanel ..> FontManager
+    OpeningStoryPanel ..> FontManager
+```
+
+*Shows main Java classes with selected attributes and methods; nested helper types and some signatures are omitted for readability.*
+
 ---
 
 ## Development Team
