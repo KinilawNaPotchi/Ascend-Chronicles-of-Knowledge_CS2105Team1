@@ -1,6 +1,8 @@
 package Frontend.mainmenu;
 
-import Frontend.mathportal.MathPortalPanel;
+import Frontend.battle.BattlePanel;
+import Frontend.battle.BattleScreen;
+import Frontend.portalselection.BossSelectionPanel;
 import Frontend.playerprofile.ProfileScreenPanel;
 import Frontend.titlescreen.TitleScreenPanel;
 import Frontend.portalselection.PortalSelectionPanel;
@@ -8,11 +10,15 @@ import Frontend.utils.FontManager;
 import Frontend.utils.GameButton;
 import Frontend.utils.MenuArtwork;
 import Frontend.story.OpeningStoryPanel;
+import backend.battle.SaveManager;
+import backend.battle.Story;
+import backend.model.Category;
 
 import javax.sound.sampled.Clip;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.HierarchyEvent;
+import java.io.UncheckedIOException;
 import java.util.prefs.Preferences;
 
 public class  MainMenu extends JFrame {
@@ -40,7 +46,8 @@ public class  MainMenu extends JFrame {
 
     private final ProfileScreenPanel signupPanel;
     private final MainMenuPanel menuPanel;
-    private final MathPortalPanel mathPortalPanel;
+    private final SaveManager saves = new SaveManager();
+    private final BossSelectionPanel bossSelection;
 
     public MainMenu() {
         super("Ascend: Chronicles of Knowledge");
@@ -61,26 +68,22 @@ public class  MainMenu extends JFrame {
         }
 
         signupPanel = new ProfileScreenPanel(
-                profile,
+                profile, saves,
                 this::startGameFromSignup,
                 this::backFromSignup
         );
 
-        mathPortalPanel = new MathPortalPanel(
-                profile,
-                this::backFromMathPortal,
-                this::selectMathBoss
-        );
+        bossSelection = new BossSelectionPanel(this::backFromBosses, this::selectBoss);
 
-        content.add(new TitleScreenPanel(this::playTitleClick, this::openPlayerScreen), "title");
+        menuPanel = new MainMenuPanel(playButton, this::showPortalSelection, this::updateMusic);
+        content.add(new TitleScreenPanel(menuPanel::playClick, this::openPlayerScreen), "title");
         content.add(new OpeningStoryPanel(this::finishOpeningStory), "opening-story");
         content.add(createSavedPlayerScreen(), "saved-player");
         content.add(signupPanel, "signup");
-        menuPanel = new MainMenuPanel(profile, playButton, this::showPortalSelection, this::updateMusic);
         signupPanel.setTypingSound(menuPanel::playTypingSound);
         content.add(menuPanel, "menu");
         content.add(createPortalScreen(), "portals");
-        content.add(mathPortalPanel, "math");
+        content.add(bossSelection, "bosses");
 
         setContentPane(content);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -119,26 +122,34 @@ public class  MainMenu extends JFrame {
         }
     }
 
-    // Called when the player taps the title screen.
-    private void playTitleClick() {
-        menuPanel.playClick();
-    }
-
     private void finishOpeningStory() {
+        try {
+            saves.completeScene(Story.Scene.INTRODUCTION);
+        } catch (UncheckedIOException error) {
+            showSaveError(error);
+            return;
+        }
         profile.putBoolean("openingStoryWatched", true);
         showMainMenu();
     }
 
     private void openPlayerScreen() {
-        String username = profile.get("username", "").trim();
-
-        if (username.isEmpty()) {
-            showSignupScreen();
-        } else {
-            screens.show(content, "saved-player");
-            getRootPane().setDefaultButton(continueButton);
-            SwingUtilities.invokeLater(continueButton::requestFocusInWindow);
+        if (!saves.accountExists()) {
+            String username = profile.get("username", "").trim();
+            if (username.isEmpty()) {
+                showSignupScreen();
+                return;
+            }
+            try {
+                saves.importMenuProfile(username, profile.getInt("age", 0), profile.getInt("mathBossesDefeated", 0));
+            } catch (UncheckedIOException error) {
+                showSaveError(error);
+                return;
+            }
         }
+        screens.show(content, "saved-player");
+        getRootPane().setDefaultButton(continueButton);
+        SwingUtilities.invokeLater(continueButton::requestFocusInWindow);
     }
 
     private void showSignupScreen() {
@@ -206,7 +217,7 @@ public class  MainMenu extends JFrame {
     private void backFromSignup() {
         menuPanel.playBackSound();
 
-        if (profile.get("username", "").trim().isEmpty()) {
+        if (!saves.accountExists()) {
             screens.show(content, "title");
             getRootPane().setDefaultButton(null);
         } else {
@@ -214,7 +225,15 @@ public class  MainMenu extends JFrame {
         }
     }
 
-    private void showMainMenu() {
+    public void showMainMenu() {
+        try {
+            var player = saves.currentPlayer();
+            if (player.characterName().isBlank()) saves.saveName(player.username());
+            menuPanel.setPlayerName(player.username());
+        } catch (UncheckedIOException error) {
+            showSaveError(error);
+            return;
+        }
         screens.show(content, "menu");
         getRootPane().setDefaultButton(playButton);
         SwingUtilities.invokeLater(playButton::requestFocusInWindow);
@@ -224,9 +243,9 @@ public class  MainMenu extends JFrame {
         return new PortalSelectionPanel(
                 mathButton,
                 menuPanel::playPortalSelectionSound,
-                this::showMathPortal,
-                () -> JOptionPane.showMessageDialog(this, "The Science portal is coming soon."),
-                () -> JOptionPane.showMessageDialog(this, "The Programming portal is coming soon."),
+                () -> showBosses(Category.MATHEMATICS),
+                () -> showBosses(Category.SCIENCE),
+                () -> showBosses(Category.PROGRAMMING),
                 () -> {
                     menuPanel.playBackSound();
                     showMainMenu();
@@ -240,27 +259,32 @@ public class  MainMenu extends JFrame {
         SwingUtilities.invokeLater(mathButton::requestFocusInWindow);
     }
 
-    private void backFromMathPortal() {
+    private void backFromBosses() {
         menuPanel.playBackSound();
         showPortalSelection();
     }
 
-    private void showMathPortal() {
-        screens.show(content, "math");
+    private void showBosses(Category category) {
+        try {
+            bossSelection.showCategory(category, saves.progress(category));
+        } catch (UncheckedIOException error) {
+            JOptionPane.showMessageDialog(this, error.getMessage(), "Boss selection", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+        screens.show(content, "bosses");
         getRootPane().setDefaultButton(null);
-        SwingUtilities.invokeLater(mathPortalPanel::focusCurrentBoss);
+        bossSelection.focusCurrentBoss();
     }
 
-    private void selectMathBoss(int bossNumber) {
+    private void selectBoss(Category category, int bossNumber) {
         menuPanel.playPortalSelectionSound();
-        // MATH_BATTLE: Open the selected boss battle here.
-        // Record a victory only after the battle screen reports a win.
-        JOptionPane.showMessageDialog(
-                this,
-                "Selected Math Boss " + bossNumber,
-                "Mathematics Portal",
-                JOptionPane.INFORMATION_MESSAGE
-        );
+        BattleScreen.open(this, category, bossNumber, saves, outcome -> {
+            if (outcome == BattlePanel.Outcome.LEFT) showBosses(category);
+        });
+    }
+
+    private void showSaveError(UncheckedIOException error) {
+        JOptionPane.showMessageDialog(this, error.getMessage(), "Player save", JOptionPane.ERROR_MESSAGE);
     }
 
     public static void main(String[] args) {
