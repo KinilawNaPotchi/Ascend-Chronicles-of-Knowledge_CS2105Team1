@@ -6,22 +6,19 @@ import java.awt.*;
 import java.awt.event.HierarchyEvent;
 import java.net.URL;
 import Frontend.utils.FontManager;
+import Frontend.utils.MenuArtwork;
+import java.awt.image.BufferedImage;
 
 public final class PortalSelectionPanel extends JPanel {
 
     private static final Color BACKGROUND = new Color(15, 19, 49);
     private static final Color PATH_COLOR = new Color(78, 84, 120);
-    private static final Color PLATFORM_TOP = new Color(130, 128, 180);
-    private static final Color PLATFORM_EDGE = new Color(191, 197, 245);
-    private static final Color PLATFORM_ROCK = new Color(61, 55, 96);
     private static final Color FOCUS_COLOR = new Color(255, 209, 86);
 
     private static final String ART = "/assets/ui/portal-selection/";
 
-    // ANDENG_MAIN_BACKGROUND:
-    // Add the main background artwork using this filename.
-    private final Image mainBackground =
-            loadImage("portal-background.png");
+    private final BufferedImage mainBackground =
+            PortalArtwork.load("/assets/backgrounds/portalSelectionBg.png", 1600);
 
     // ANDENG_TITLE_BACKGROUND:
     // Add the transparent title background using this filename.
@@ -119,32 +116,9 @@ public final class PortalSelectionPanel extends JPanel {
                 programmingButton
         };
 
-        // ANDENG_PORTAL_ART:
-        // Add transparent PNGs using these filenames.
-
-        configurePortal(
-                mathButton,
-                "+",
-                new Color(115, 213, 242),
-                "mathematics.png",
-                onMath
-        );
-
-        configurePortal(
-                scienceButton,
-                "S",
-                new Color(139, 221, 167),
-                "science.png",
-                onScience
-        );
-
-        configurePortal(
-                programmingButton,
-                "<>",
-                new Color(200, 167, 246),
-                "programming.png",
-                onProgramming
-        );
+        configurePortal(mathButton, "mathPortal.png", onMath);
+        configurePortal(scienceButton, "sciencePortal.png", onScience);
+        configurePortal(programmingButton, "programmingPortal.png", onProgramming);
 
         IslandMap map = new IslandMap();
         add(map, BorderLayout.CENTER);
@@ -218,29 +192,11 @@ public final class PortalSelectionPanel extends JPanel {
 
         super.paintComponent(graphics);
 
-        // ANDENG_MAIN_BACKGROUND:
-        // The artwork will appear automatically
-        // once portal-background.png is added.
-
-        if (mainBackground != null) {
-
-            Graphics2D g = (Graphics2D) graphics.create();
-
-            g.setRenderingHint(
-                    RenderingHints.KEY_INTERPOLATION,
-                    RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR
-            );
-
-            g.drawImage(
-                    mainBackground,
-                    0, 0,
-                    getWidth(),
-                    getHeight(),
-                    this
-            );
-
-            g.dispose();
-        }
+        Graphics2D g = (Graphics2D) graphics.create();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
+                RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+        MenuArtwork.drawCover(g, mainBackground, getWidth(), getHeight());
+        g.dispose();
     }
 
     // ==========================================
@@ -249,14 +205,19 @@ public final class PortalSelectionPanel extends JPanel {
 
     private void configurePortal(
             JButton button,
-            String symbol,
-            Color color,
             String filename,
             Runnable action
     ) {
 
         // The floating island icon supplies this button's artwork.
-        button.setUI(new BasicButtonUI());
+        button.setUI(new BasicButtonUI() {
+            @Override
+            protected void paintText(Graphics g, AbstractButton button, Rectangle bounds, String text) {
+                g.setColor(BACKGROUND);
+                g.fillRoundRect(bounds.x - 4, bounds.y, bounds.width + 8, bounds.height, 6, 6);
+                super.paintText(g, button, bounds, text);
+            }
+        });
         button.setFont(FontManager.bold(20f));
         button.setForeground(Color.WHITE);
 
@@ -283,11 +244,8 @@ public final class PortalSelectionPanel extends JPanel {
                 Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
         );
 
-        Image image = loadImage(filename);
-
-        button.setIcon(
-                new IslandIcon(symbol, color, image)
-        );
+        BufferedImage portal = PortalArtwork.load("/assets/portal/" + filename, 320);
+        button.setIcon(new ImageIcon(portal.getScaledInstance(104, 104, Image.SCALE_REPLICATE)));
 
         button.addActionListener(event -> {
             playPortalSound.run();
@@ -410,118 +368,4 @@ public final class PortalSelectionPanel extends JPanel {
         }
     }
 
-    // ==========================================
-    // ISLAND ICON DESIGN
-    // ==========================================
-
-    private static final class IslandIcon implements Icon {
-
-        private final String symbol;
-        private final Color color;
-        private final Image artwork;
-
-        IslandIcon(
-                String symbol,
-                Color color,
-                Image artwork
-        ) {
-
-            this.symbol = symbol;
-            this.color = color;
-            this.artwork = artwork;
-        }
-
-        @Override
-        public int getIconWidth() {
-            return 120;
-        }
-
-        @Override
-        public int getIconHeight() {
-            return 94;
-        }
-
-        @Override
-        public void paintIcon(
-                Component component,
-                Graphics graphics,
-                int x,
-                int y
-        ) {
-
-            Graphics2D g =
-                    (Graphics2D) graphics.create();
-
-            g.translate(x, y);
-
-            g.setRenderingHint(
-                    RenderingHints.KEY_ANTIALIASING,
-                    RenderingHints.VALUE_ANTIALIAS_ON
-            );
-
-            // Floating rock and platform.
-
-            g.setColor(PLATFORM_ROCK);
-
-            g.fillPolygon(
-                    new int[]{5, 25, 43, 60, 78, 94, 115},
-                    new int[]{64, 82, 78, 92, 78, 83, 64},
-                    7
-            );
-
-            g.setColor(PLATFORM_TOP);
-            g.fillOval(4, 53, 112, 25);
-
-            g.setColor(PLATFORM_EDGE);
-            g.drawOval(4, 53, 112, 25);
-
-            if (artwork != null) {
-
-                g.setRenderingHint(
-                        RenderingHints.KEY_INTERPOLATION,
-                        RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR
-                );
-
-                g.drawImage(
-                        artwork,
-                        32, 4,
-                        56, 56,
-                        component
-                );
-
-            } else {
-
-                // Temporary subject crystal until
-                // Andeng adds the portal artwork.
-
-                Polygon crystal = new Polygon(
-                        new int[]{60, 81, 72, 48, 39},
-                        new int[]{4, 31, 59, 59, 31},
-                        5
-                );
-
-                g.setColor(color);
-                g.fillPolygon(crystal);
-
-                g.setColor(Color.WHITE);
-                g.drawPolygon(crystal);
-
-                // Pixelify Sans for the crystal symbols.
-
-                g.setFont(FontManager.bold(18f));
-                g.setColor(BACKGROUND);
-
-                int textWidth =
-                        g.getFontMetrics().stringWidth(symbol);
-
-                g.drawString(
-                        symbol,
-                        60 - textWidth / 2,
-                        42
-                );
-            }
-
-            g.dispose();
-        }
-    }
 }

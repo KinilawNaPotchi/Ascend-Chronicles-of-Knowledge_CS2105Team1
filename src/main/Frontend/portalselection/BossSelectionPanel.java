@@ -1,6 +1,7 @@
 package Frontend.portalselection;
 
 import Frontend.utils.GameButton;
+import Frontend.utils.MenuArtwork;
 import backend.battle.SaveManager.BossProgress;
 import backend.model.BossManager;
 import backend.model.Category;
@@ -48,6 +49,12 @@ public final class BossSelectionPanel extends JPanel {
         });
     }
 
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        MenuArtwork.drawCover(g, MenuArtwork.BOSS_PORTAL, getWidth(), getHeight());
+    }
+
     public void showCategory(Category next, BossProgress progress) {
         if (category != next) {
             var bosses = roster.getBosses(next);
@@ -75,7 +82,7 @@ public final class BossSelectionPanel extends JPanel {
 
         BossMap(BiConsumer<Category, Integer> onBossSelected) {
             setLayout(null);
-            setBackground(SKY);
+            setOpaque(false);
 
             for (int index = 0; index < bosses.length; index++) {
                 int bossNumber = index + 1;

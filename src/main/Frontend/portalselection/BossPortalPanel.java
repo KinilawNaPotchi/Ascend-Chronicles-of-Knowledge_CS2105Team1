@@ -4,12 +4,12 @@ import backend.model.Category;
 import java.util.Locale;
 
 import Frontend.utils.GameButton;
+import Frontend.utils.MenuArtwork;
 
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
-import java.net.URL;
 import java.util.function.IntConsumer;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
@@ -72,6 +72,12 @@ public class BossPortalPanel extends JPanel {
         refreshProgress();
     }
 
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        MenuArtwork.drawCover(g, MenuArtwork.BOSS_PORTAL, getWidth(), getHeight());
+    }
+
     private void refreshProgress() {
         defeated = Math.max(0, Math.min(3, profile.getInt(progressKey, 0)));
         map.updateBosses();
@@ -106,12 +112,9 @@ public class BossPortalPanel extends JPanel {
     private class BossMap extends JPanel {
         private final BossButton[] bosses = new BossButton[3];
 
-        // MATH BACKGROUND PLACEHOLDER: Endrea can add math-background.png here.
-        private final ImageIcon background = subject.equals("Math") ? loadArt("/assets/ui/math-portal/math-background.png") : null;
-
         BossMap(IntConsumer onBossSelected) {
             setLayout(null);
-            setBackground(SKY);
+            setOpaque(false);
 
             for (int index = 0; index < bosses.length; index++) {
                 int bossNumber = index + 1;
@@ -168,10 +171,6 @@ public class BossPortalPanel extends JPanel {
         protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
             Graphics2D g = (Graphics2D) graphics.create();
-
-            if (background != null) {
-                g.drawImage(background.getImage(), 0, 0, getWidth(), getHeight(), this);
-            }
 
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                     RenderingHints.VALUE_ANTIALIAS_ON);
@@ -235,15 +234,5 @@ public class BossPortalPanel extends JPanel {
             }
             g.dispose();
         }
-    }
-
-    private static ImageIcon loadArt(String filename) {
-        URL resource = BossPortalPanel.class.getResource(filename);
-        if (resource == null) {
-            return null;
-        }
-
-        ImageIcon icon = new ImageIcon(resource);
-        return icon.getIconWidth() > 0 && icon.getIconHeight() > 0 ? icon : null;
     }
 }
