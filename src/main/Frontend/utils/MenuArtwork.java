@@ -20,6 +20,9 @@ public final class MenuArtwork {
     public static final BufferedImage MENU =
             load("backgrounds/mainMenuBg.png");
 
+    public static final BufferedImage BOSS_PORTAL =
+            load("backgrounds/bossPortalBg.png");
+
     private static final BufferedImage TITLE =
             load("placeholders/GameTitle.png");
 

@@ -1,15 +1,9 @@
 package Frontend.portalselection;
 
 import backend.model.Category;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReadParam;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.net.URL;
-import java.io.IOException;
 
 final class BossPlatformArtwork {
     private final BufferedImage portrait;
@@ -40,24 +34,6 @@ final class BossPlatformArtwork {
     }
 
     private static BufferedImage loadSprite(String path) {
-        URL url = BossPlatformArtwork.class.getResource(path);
-        if (url == null) {
-            throw new IllegalStateException("Missing portal artwork " + path);
-        }
-        try (var stream = url.openStream();
-             ImageInputStream input = ImageIO.createImageInputStream(stream)) {
-            ImageReader reader = ImageIO.getImageReadersByFormatName("png").next();
-            try {
-                reader.setInput(input);
-                ImageReadParam options = reader.getDefaultReadParam();
-                int sample = Math.max(1, reader.getWidth(0) / 400);
-                options.setSourceSubsampling(sample, sample, 0, 0);
-                return reader.read(0, options);
-            } finally {
-                reader.dispose();
-            }
-        } catch (IOException exception) {
-            throw new IllegalStateException("Could not load portal artwork " + path, exception);
-        }
+        return PortalArtwork.load(path, 400);
     }
 }
