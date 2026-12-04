@@ -9,18 +9,13 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.ImageReadParam;
-import javax.imageio.stream.ImageInputStream;
-import java.io.IOException;
-import java.awt.image.BufferedImage;
 import java.net.URL;
 import java.util.function.IntConsumer;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
 public class BossPortalPanel extends JPanel {
+    private final Category category;
     private final String subject;
     private final String progressKey;
 
@@ -34,6 +29,7 @@ public class BossPortalPanel extends JPanel {
 
     public BossPortalPanel(Category category, Preferences profile, Runnable onBack, IntConsumer onBossSelected) {
         this.profile = profile;
+        this.category = category;
         subject = category.portalName();
         progressKey = subject.toLowerCase(Locale.ROOT) + "BossesDefeated";
 
@@ -198,19 +194,11 @@ public class BossPortalPanel extends JPanel {
 
     private class BossButton extends JButton {
         private final int number;
-        private final BufferedImage portrait;
-        private final BufferedImage silhouette;
-        private final BufferedImage stonePlatform;
+        private final BossPlatformArtwork artwork;
 
         BossButton(int number) {
             this.number = number;
-            String platform = "/assets/bossPlatform/boss" + subject + number;
-            boolean separatePlatform = subject.equals("Math") && number == 3;
-            portrait = loadSprite(separatePlatform
-                    ? "/assets/boss/bossMath3.png" : platform + "Platform.png");
-            silhouette = number > 1 ? loadSprite(platform + "SilhouettePlatform.png") : null;
-            stonePlatform = separatePlatform
-                    ? loadSprite("/assets/placeholders/charactersPlatformContainer.png") : null;
+            artwork = new BossPlatformArtwork(category, number);
 
             setOpaque(false);
             setContentAreaFilled(false);
@@ -229,14 +217,7 @@ public class BossPortalPanel extends JPanel {
             boolean revealed = number <= defeated + 1;
             boolean cleared = number <= defeated;
 
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
-                    RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-            if (revealed && stonePlatform != null) {
-                g.drawImage(stonePlatform, 9, 78, 162, 64, this);
-                g.drawImage(portrait, 32, 3, 116, 105, this);
-            } else {
-                g.drawImage(revealed ? portrait : silhouette, 2, 2, 176, 156, this);
-            }
+            artwork.paint(g, revealed);
 
             String label = revealed ? "Boss " + number : "???";
             if (cleared) {
@@ -264,27 +245,5 @@ public class BossPortalPanel extends JPanel {
 
         ImageIcon icon = new ImageIcon(resource);
         return icon.getIconWidth() > 0 && icon.getIconHeight() > 0 ? icon : null;
-    }
-
-    private static BufferedImage loadSprite(String path) {
-        URL url = BossPortalPanel.class.getResource(path);
-        if (url == null) {
-            throw new IllegalStateException("Missing portal artwork " + path);
-        }
-        try (var stream = url.openStream();
-             ImageInputStream input = ImageIO.createImageInputStream(stream)) {
-            ImageReader reader = ImageIO.getImageReadersByFormatName("png").next();
-            try {
-                reader.setInput(input);
-                ImageReadParam options = reader.getDefaultReadParam();
-                int sample = Math.max(1, reader.getWidth(0) / 400);
-                options.setSourceSubsampling(sample, sample, 0, 0);
-                return reader.read(0, options);
-            } finally {
-                reader.dispose();
-            }
-        } catch (IOException exception) {
-            throw new IllegalStateException("Could not load portal artwork " + path, exception);
-        }
     }
 }
