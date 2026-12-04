@@ -12,21 +12,21 @@ public final class OpeningStoryPanel extends JPanel {
     private static final Color PAPER = new Color(248, 239, 213);
     private static final Color INK = new Color(57, 43, 55);
 
-    private static final String[] LINES = {
-            "Narrator: Beyond the boundaries of the known universe existed a being unlike any other.",
-            "Narrator: A mind capable of understanding the very foundations of reality.\n"
-                    + "Narrator: To this being, the universe was an open book.",
-            "Narrator: …But such knowledge did not go unnoticed.\n"
-                    + "Cosmic Arbiter: No single being should hold the knowledge to reshape existence.",
-            "Narrator: Feeling what this knowledge could bring, the Cosmic Arbiter divided the being’s memories into three fragments.",
-            "Narrator: Each fragment was scattered across a different dimension, entrusted to a guardian.",
-            "Narrator: With their memories shattered, even their identity began to disappear.",
-            "Narrator: And so, their consciousness wandered into a realm between worlds.\n"
-                    + "Narrator: Where forgotten memories await.",
-            "Remnis: Ah… you’re finally awake.",
-            "Main Character: I remember a voice. Was it yours?",
-            "Remnis: Your memories are gone, and even your name has been lost.",
-            "Remnis: Tell me, what should I call you?"
+    private static final String[][] LINES = {
+            {"Narrator: Beyond the boundaries of the known universe existed a being unlike any other."},
+            {"Narrator: A mind capable of understanding the very foundations of reality.",
+                    "Narrator: To this being, the universe was an open book."},
+            {"Narrator: …But such knowledge did not go unnoticed.",
+                    "Cosmic Arbiter: No single being should hold the knowledge to reshape existence."},
+            {"Narrator: Feeling what this knowledge could bring, the Cosmic Arbiter divided the being’s memories into three fragments."},
+            {"Narrator: Each fragment was scattered across a different dimension, entrusted to a guardian."},
+            {"Narrator: With their memories shattered, even their identity began to disappear."},
+            {"Narrator: And so, their consciousness wandered into a realm between worlds.",
+                    "Narrator: Where forgotten memories await."},
+            {"Remnis: Ah… you’re finally awake."},
+            {"Main Character: I remember a voice. Was it yours?"},
+            {"Remnis: Your memories are gone, and even your name has been lost."},
+            {"Remnis: Tell me, what should I call you?"}
     };
 
     private final JLabel speaker = new JLabel();
@@ -34,6 +34,7 @@ public final class OpeningStoryPanel extends JPanel {
     private final JButton next = new JButton("Next");
 
     private int slide;
+    private int lineOnSlide;
     private long turnStart;
     private double turn = 1.0;
 
@@ -49,7 +50,7 @@ public final class OpeningStoryPanel extends JPanel {
         repaint();
     });
 
-    public OpeningStoryPanel(Runnable onFinished) {
+    public OpeningStoryPanel(Runnable onFinished, Runnable playTypingSound) {
         super(new BorderLayout());
 
         setBackground(PAPER);
@@ -84,18 +85,21 @@ public final class OpeningStoryPanel extends JPanel {
 
         next.setFont(FontManager.bold(next.getFont().getSize2D()));
         next.addActionListener(event -> {
-            if (slide == LINES.length - 1) {
-                reset();
+            if (lineOnSlide + 1 < LINES[slide].length) {
+                lineOnSlide++;
+            } else if (slide == LINES.length - 1) {
                 onFinished.run();
                 return;
+            } else {
+                slide++;
+                lineOnSlide = 0;
+                turn = 0.0;
+                turnStart = System.nanoTime();
+                next.setEnabled(false);
+                pageTimer.start();
             }
-
-            slide++;
-            turn = 0.0;
-            turnStart = System.nanoTime();
-            next.setEnabled(false);
-            pageTimer.start();
             refresh();
+            playTypingSound.run();
         });
 
         JPanel footer = new JPanel(new BorderLayout(18, 0));
@@ -106,11 +110,18 @@ public final class OpeningStoryPanel extends JPanel {
 
         add(footer, BorderLayout.SOUTH);
         reset();
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+                reset();
+                playTypingSound.run();
+            }
+        });
     }
 
     public void reset() {
         pageTimer.stop();
         slide = 0;
+        lineOnSlide = 0;
         turn = 1.0;
         next.setEnabled(true);
         refresh();
@@ -121,13 +132,11 @@ public final class OpeningStoryPanel extends JPanel {
     }
 
     private void refresh() {
-        String line = LINES[slide];
+        String line = LINES[slide][lineOnSlide];
         int separator = line.indexOf(": ");
 
         speaker.setText(line.substring(0, separator));
-        dialogue.setText(
-                line.substring(separator + 2).replace("\nNarrator: ", "\n")
-        );
+        dialogue.setText(line.substring(separator + 2));
 
         next.setText(slide == LINES.length - 1 ? "Continue" : "Next");
         repaint();
@@ -211,7 +220,7 @@ public final class OpeningStoryPanel extends JPanel {
                     g.drawImage(illustration, 0, 0, 320, 150, this);
                 }
             } else {
-                boolean heroSpeaking = LINES[pageIndex].startsWith("Main Character: ");
+                boolean heroSpeaking = LINES[pageIndex][0].startsWith("Main Character: ");
                 drawPortrait(g, hero, 72, heroSpeaking);
                 drawPortrait(g, remnis, 248, !heroSpeaking);
             }

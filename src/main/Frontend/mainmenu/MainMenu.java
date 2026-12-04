@@ -77,7 +77,7 @@ public class MainMenu extends JFrame {
 
         menuPanel = new MainMenuPanel(playButton, this::showPortalSelection, this::updateMusic);
         content.add(new TitleScreenPanel(menuPanel::playClick, this::openPlayerScreen), "title");
-        content.add(new OpeningStoryPanel(this::finishOpeningStory), "opening-story");
+        content.add(new OpeningStoryPanel(this::finishOpeningStory, menuPanel::playTypingSound), "opening-story");
         content.add(createSavedPlayerScreen(), "saved-player");
 
         JPanel signupScene = createPlayerBackdrop(new BorderLayout());

@@ -7,8 +7,6 @@ import javax.swing.UIManager;
 import javax.swing.plaf.FontUIResource;
 
 public class FontManager {
-
-    // LOAD PIXELIFY SANS FROM RESOURCES
     public static Font loadFont(String fileName, float size) {
 
         try (InputStream stream = FontManager.class
@@ -27,17 +25,12 @@ public class FontManager {
         }
     }
 
-    // REGULAR PIXELIFY SANS
     public static Font regular(float size) {
         return loadFont("PixelifySans-Regular.ttf", size);
     }
-
-    // MEDIUM PIXELIFY SANS
     public static Font medium(float size) {
         return loadFont("PixelifySans-Medium.ttf", size);
     }
-
-    // BOLD PIXELIFY SANS
     public static Font bold(float size) {
         return loadFont("PixelifySans-Bold.ttf", size);
     }
