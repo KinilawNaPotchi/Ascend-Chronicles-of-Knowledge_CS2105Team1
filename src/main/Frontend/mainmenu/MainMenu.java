@@ -7,6 +7,7 @@ import Frontend.playerprofile.ProfileScreenPanel;
 import Frontend.titlescreen.TitleScreenPanel;
 import Frontend.portalselection.PortalSelectionPanel;
 import Frontend.utils.FontManager;
+import Frontend.utils.GameButton;
 import Frontend.utils.MenuArtwork;
 import Frontend.story.OpeningStoryPanel;
 import backend.battle.SaveManager;
@@ -36,9 +37,9 @@ public class MainMenu extends JFrame {
     private final JPanel content = new JPanel(screens);
     private Clip menuMusic;
 
-    private final JButton playButton = new JButton("Play");
+    private final JButton playButton = new GameButton("Play");
     private final JButton mathButton = new JButton("Mathematics");
-    private final JButton continueButton = new JButton("Continue");
+    private final JButton continueButton = new GameButton("Continue");
 
     private final Preferences profile = Preferences.userRoot()
             .node("ascend/chronicles-of-knowledge/player");
@@ -185,31 +186,32 @@ public class MainMenu extends JFrame {
     }
 
     private JPanel createSavedPlayerScreen() {
-        JPanel screen = new JPanel(new GridBagLayout());
-
-        // SAVED_PLAYER_BACKGROUND: Andeng's saved-player artwork can go here.
-        screen.setBackground(TITLE_BACKGROUND);
+        JPanel screen = createPlayerBackdrop(new GridBagLayout());
 
         JPanel options = new JPanel();
         options.setOpaque(false);
         options.setLayout(new BoxLayout(options, BoxLayout.Y_AXIS));
 
-        JLabel title = new JLabel("ASCEND");
-        title.setFont(FontManager.bold(48f));
-        title.setForeground(Color.WHITE);
+        JPanel title = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                MenuArtwork.drawTitle(g, getWidth(), getHeight());
+            }
+        };
+        title.setOpaque(false);
+        title.setPreferredSize(new Dimension(900, 170));
+        title.setMinimumSize(new Dimension(0, 170));
+        title.setMaximumSize(title.getPreferredSize());
+        title.getAccessibleContext().setAccessibleName("Ascend: Chronicles of Knowledge");
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel subtitle = new JLabel("Chronicles of Knowledge");
-        subtitle.setFont(FontManager.regular(20f));
-        subtitle.setForeground(Color.WHITE);
-        subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
 
         continueButton.addActionListener(event -> {
             menuPanel.playClick();
             showMainMenu();
         });
 
-        JButton newGameButton = new JButton("New Game");
+        JButton newGameButton = new GameButton("New Game");
         newGameButton.addActionListener(event -> {
             menuPanel.playClick();
             showSignupScreen();
@@ -218,13 +220,11 @@ public class MainMenu extends JFrame {
         JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 12));
         buttons.setOpaque(false);
         buttons.setAlignmentX(Component.CENTER_ALIGNMENT);
-        buttons.setPreferredSize(new Dimension(220, 90));
-        buttons.setMaximumSize(new Dimension(220, 90));
         buttons.add(continueButton);
         buttons.add(newGameButton);
+        buttons.setMaximumSize(buttons.getPreferredSize());
 
         options.add(title);
-        options.add(subtitle);
         options.add(Box.createVerticalStrut(28));
         options.add(buttons);
 
