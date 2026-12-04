@@ -18,6 +18,10 @@
             <resource>
                 <directory>resources</directory>
                 <includes>
+                    <include>assets/backgrounds/openingBg.png</include>
+                    <include>assets/backgrounds/pregameFrontBg.png</include>
+                    <include>assets/backgrounds/mainMenuBg.png</include>
+                    <include>assets/placeholders/GameTitle.png</include>
                     <include>assets/placeholders/buttonContainer.png</include>
                     <include>sfx/menuSFX/buttonDefault.wav</include>
                     <include>sfx/menuSFX/buttonBack.wav</include>

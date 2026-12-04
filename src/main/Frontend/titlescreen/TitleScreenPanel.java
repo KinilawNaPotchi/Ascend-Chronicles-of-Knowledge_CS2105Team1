@@ -1,181 +1,74 @@
-
 package Frontend.titlescreen;
 
+import Frontend.utils.FontManager;
+import Frontend.utils.MenuArtwork;
 import javax.swing.*;
 import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.awt.image.BufferedImage;
-import java.io.File;
-import javax.imageio.ImageIO;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-import Frontend.utils.FontManager;
+import java.awt.event.*;
 
 public class TitleScreenPanel extends JPanel {
+    private final JLabel prompt = new JLabel("TAP ANYWHERE...", SwingConstants.RIGHT);
+    private final Timer slide;
+    private long startTime;
+    private double progress;
 
-    private static final Logger LOGGER =
-            Logger.getLogger(TitleScreenPanel.class.getName());
-
-    private BufferedImage backgroundImage;
-    private BufferedImage titleImage;
-
-    public TitleScreenPanel(Runnable onAdvance) {
-
+    public TitleScreenPanel(Runnable onStart, Runnable onAdvance) {
         setLayout(new BorderLayout());
         setBorder(BorderFactory.createEmptyBorder(24, 32, 24, 32));
-
-        // LOAD IMAGES
-        loadBackgroundImage();
-        loadTitleImage();
-
-        // GAME TITLE IMAGE
-        JLabel title = new JLabel();
-        title.setHorizontalAlignment(SwingConstants.CENTER);
-        title.setVerticalAlignment(SwingConstants.CENTER);
-
-        if (titleImage != null) {
-
-            Image scaledTitle = titleImage.getScaledInstance(
-                    1000,
-                    -1,
-                    Image.SCALE_SMOOTH
-            );
-
-            title.setIcon(new ImageIcon(scaledTitle));
-
-        } else {
-            LOGGER.warning("Title image is not available.");
-        }
-
-        add(title, BorderLayout.CENTER);
-
-    // TAP ANYWHERE PROMPT
-        JLabel prompt = new JLabel("TAP ANYWHERE...", SwingConstants.RIGHT);
-
         prompt.setFont(FontManager.bold(20f));
         prompt.setForeground(Color.BLACK);
-
         add(prompt, BorderLayout.SOUTH);
+        getAccessibleContext().setAccessibleName("Ascend: Chronicles of Knowledge");
 
-        // MOUSE CLICK EVENT
-        MouseAdapter advanceOnClick = new MouseAdapter() {
+        slide = new Timer(16, event -> {
+            progress = Math.min(1.0, (System.nanoTime() - startTime) / 850_000_000.0);
+            repaint();
+            if (progress >= 1.0) {
+                ((Timer) event.getSource()).stop();
+                onAdvance.run();
+            }
+        });
+
+        Action advance = new AbstractAction() {
             @Override
-            public void mouseClicked(MouseEvent event) {
-                if (SwingUtilities.isLeftMouseButton(event)) {
-                    onAdvance.run();
-                }
+            public void actionPerformed(ActionEvent event) {
+                if (slide.isRunning() || !isShowing()) return;
+                onStart.run();
+                startTime = System.nanoTime();
+                prompt.setVisible(false);
+                slide.start();
             }
         };
-
-        addMouseListener(advanceOnClick);
-        title.addMouseListener(advanceOnClick);
-        prompt.addMouseListener(advanceOnClick);
-
-        // KEYBOARD EVENTS
-        InputMap keys = getInputMap(WHEN_IN_FOCUSED_WINDOW);
-
-        keys.put(KeyStroke.getKeyStroke("ENTER"), "advance");
-        keys.put(KeyStroke.getKeyStroke("SPACE"), "advance");
-
-        getActionMap().put("advance", new AbstractAction() {
+        MouseAdapter tap = new MouseAdapter() {
             @Override
-            public void actionPerformed(java.awt.event.ActionEvent event) {
-                onAdvance.run();
+            public void mouseClicked(MouseEvent event) {
+                if (SwingUtilities.isLeftMouseButton(event)) advance.actionPerformed(null);
+            }
+        };
+        addMouseListener(tap);
+        prompt.addMouseListener(tap);
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("ENTER"), "advance");
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("SPACE"), "advance");
+        getActionMap().put("advance", advance);
+        addHierarchyListener(event -> {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && !isShowing()) {
+                slide.stop();
+                progress = 0;
+                prompt.setVisible(true);
             }
         });
     }
 
-    // LOAD BACKGROUND IMAGE
-    private void loadBackgroundImage() {
-        try {
-
-            File imageFile = new File(
-                    "resources/assets/backgrounds/openingBg.png"
-            );
-
-            if (imageFile.exists()) {
-                backgroundImage = ImageIO.read(imageFile);
-            } else {
-                LOGGER.warning("Background image not found: "
-                        + imageFile.getAbsolutePath());
-            }
-
-        } catch (Exception e) {
-            LOGGER.log(Level.SEVERE, "Failed to load background image.", e);
-        }
-    }
-
-    // LOAD GAME TITLE IMAGE
-    private void loadTitleImage() {
-        try {
-
-            File imageFile = new File(
-                    "resources/assets/placeholders/GameTitle.png"
-            );
-
-            if (imageFile.exists()) {
-                titleImage = ImageIO.read(imageFile);
-
-                if (titleImage != null) {
-                    LOGGER.info("Title image loaded successfully.");
-                    LOGGER.info("Original width: " + titleImage.getWidth());
-                    LOGGER.info("Original height: " + titleImage.getHeight());
-                } else {
-                    LOGGER.warning("Invalid title image format.");
-                }
-
-            } else {
-                LOGGER.warning("Title image not found: "
-                        + imageFile.getAbsolutePath());
-            }
-
-        } catch (Exception e) {
-            LOGGER.log(Level.SEVERE, "Failed to load title image.", e);
-        }
-    }
-
-    // DRAW BACKGROUND IMAGE
     @Override
-    protected void paintComponent(Graphics g) {
-        super.paintComponent(g);
-
-        if (backgroundImage == null) {
-            return;
-        }
-
-        Graphics2D g2 = (Graphics2D) g.create();
-
-        int panelWidth = getWidth();
-        int panelHeight = getHeight();
-
-        double scaleX =
-                (double) panelWidth / backgroundImage.getWidth();
-
-        double scaleY =
-                (double) panelHeight / backgroundImage.getHeight();
-
-        // COVER THE ENTIRE PANEL
-        double scale = Math.max(scaleX, scaleY);
-
-        int scaledWidth =
-                (int) (backgroundImage.getWidth() * scale);
-
-        int scaledHeight =
-                (int) (backgroundImage.getHeight() * scale);
-
-        int x = (panelWidth - scaledWidth) / 2;
-        int y = (panelHeight - scaledHeight) / 2;
-
-        g2.drawImage(
-                backgroundImage,
-                x,
-                y,
-                scaledWidth,
-                scaledHeight,
-                null
-        );
-
-        g2.dispose();
+    protected void paintComponent(Graphics graphics) {
+        super.paintComponent(graphics);
+        MenuArtwork.drawCover(graphics, MenuArtwork.OPENING, getWidth(), getHeight());
+        Graphics2D moving = (Graphics2D) graphics.create();
+        double eased = progress * progress * (3 - 2 * progress);
+        moving.translate(0, -(int) Math.round(eased * getHeight()));
+        moving.clipRect(0, 0, getWidth(), getHeight());
+        MenuArtwork.drawCover(moving, MenuArtwork.FOREGROUND, getWidth(), getHeight());
+        MenuArtwork.drawTitle(moving, getWidth(), getHeight());
+        moving.dispose();
     }
 }
