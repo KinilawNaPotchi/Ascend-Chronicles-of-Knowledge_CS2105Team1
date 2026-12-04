@@ -24,19 +24,12 @@ public class ProfileScreenPanel extends JPanel {
 
         setBackground(new Color(15, 19, 49));
 
+        // Keep the fields and buttons together so a wider title does not stretch the form.
         JPanel page = new JPanel();
         page.setOpaque(false);
         page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
 
-        JLabel title = new JLabel("ASCEND");
-        title.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 48));
-        title.setForeground(getBackground());
-        title.setAlignmentX(Component.CENTER_ALIGNMENT);
-
-        JLabel subtitle = new JLabel("Chronicles of Knowledge");
-        subtitle.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 20));
-        subtitle.setForeground(getBackground());
-        subtitle.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JPanel title = createTitlePanel();
 
         JPanel form = new JPanel(new GridBagLayout());
         form.setOpaque(false);
@@ -64,19 +57,55 @@ public class ProfileScreenPanel extends JPanel {
         });
         buttons.add(startButton);
 
-        page.add(title);
-        page.add(subtitle);
-        page.add(Box.createVerticalStrut(24));
         page.add(form);
         page.add(Box.createVerticalStrut(20));
         page.add(buttons);
-        add(page);
+        // Give the logo the space above the form. This row shrinks on shorter windows.
+        GridBagConstraints row = new GridBagConstraints();
+        row.gridx = 0;
+        row.gridy = 0;
+        row.weightx = 1;
+        row.weighty = 1;
+        row.fill = GridBagConstraints.BOTH;
+        add(title, row);
+
+        row.gridy = 1;
+        row.weighty = 0;
+        row.fill = GridBagConstraints.NONE;
+        add(page, row);
+
+        row.gridy = 2;
+        row.weighty = 0.6;
+        add(Box.createVerticalGlue(), row);
+    }
+
+    private JPanel createTitlePanel() {
+        JPanel title = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                super.paintComponent(graphics);
+                // Fit the logo to this area while preserving its aspect ratio.
+                int width = Math.min(getWidth(), 1040);
+                Graphics centered = graphics.create((getWidth() - width) / 2, 0, width, getHeight());
+                MenuArtwork.drawTitle(centered, width, getHeight());
+                centered.dispose();
+            }
+        };
+        title.setOpaque(false);
+        title.setPreferredSize(new Dimension(1040, 180));
+        title.setMinimumSize(new Dimension(0, 0));
+        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+        title.getAccessibleContext().setAccessibleName("Ascend: Chronicles of Knowledge");
+        return title;
     }
 
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
-        MenuArtwork.drawCover(g, MenuArtwork.MENU, getWidth(), getHeight());
+        // MainMenu can supply a shared backdrop by making this panel transparent.
+        if (isOpaque()) {
+            MenuArtwork.drawCover(g, MenuArtwork.MENU, getWidth(), getHeight());
+        }
     }
 
     private void addField(JPanel form, int row, String text, JComponent field) {
@@ -84,6 +113,7 @@ public class ProfileScreenPanel extends JPanel {
         label.setForeground(getBackground());
         label.setLabelFor(field);
 
+        // Give each field two grid rows, one for its label and one for the control.
         GridBagConstraints labelPosition = new GridBagConstraints();
         labelPosition.gridx = 0;
         labelPosition.gridy = row * 2;
@@ -100,11 +130,11 @@ public class ProfileScreenPanel extends JPanel {
     }
 
     public void focusUsername() {
-
         SwingUtilities.invokeLater(usernameField::requestFocusInWindow);
     }
 
     public void setTypingSound(Runnable playSound) {
+        // Only printable keystrokes play the typing sound.
         KeyAdapter typingListener = new KeyAdapter() {
             @Override
             public void keyTyped(KeyEvent event) {
@@ -132,7 +162,6 @@ public class ProfileScreenPanel extends JPanel {
         } catch (NumberFormatException exception) {
             age = 0;
         }
-
         if (age < 1 || age > 120) {
             JOptionPane.showMessageDialog(this, "Enter a whole-number age from 1 to 120.");
             ageField.requestFocusInWindow();
@@ -147,7 +176,6 @@ public class ProfileScreenPanel extends JPanel {
                     "New Game",
                     JOptionPane.YES_NO_OPTION
             );
-
             if (choice != JOptionPane.YES_OPTION) {
                 return;
             }
@@ -169,6 +197,7 @@ public class ProfileScreenPanel extends JPanel {
             JOptionPane.showMessageDialog(this, "Your game was saved. The menu preferences could not be saved.");
         }
 
+        // Reset the form and advance only after the preferences have been saved.
         usernameField.setText("");
         genderField.setSelectedIndex(0);
         ageField.setText("");
