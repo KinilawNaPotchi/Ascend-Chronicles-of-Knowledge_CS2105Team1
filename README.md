@@ -1,4 +1,4 @@
-# ✦ CHRONICLES OF KNOWLEDGE
+# ✦ ASCEND: CHRONICLES OF KNOWLEDGE
 ### A Turn-Based Educational Adventure Game
 
 **Recover your memories. Challenge your knowledge. Uncover the truth.**
@@ -7,7 +7,7 @@
 
 ## About the Game
 
-**Chronicles of Knowledge** is a Java-based, turn-based educational adventure game that combines academic challenges with fantasy-inspired storytelling and RPG mechanics.
+**Ascend: Chronicles of Knowledge** is a Java-based, turn-based educational adventure game that combines academic challenges with fantasy-inspired storytelling and RPG mechanics.
 
 Players take on the role of a mysterious being who has lost their memories after a powerful entity shattered them into three fragments. Scattered across different dimensions, these fragments are guarded by powerful beings who will challenge the player's knowledge in Mathematics, Science, and Programming.
 
@@ -135,7 +135,18 @@ By integrating academic questions into an adventure-style game, players can prac
 ## Technologies Used
 
 - **Java** – Primary programming language
-- **[Add other libraries or tools used]** – Additional project functionality
+- **Libraries & Dependencies** – Additional project functionality
+| Library | Version | Purpose |
+|---|---|---|
+| Gson (`com.google.code.gson:gson`) | 2.13.2 | JSON parsing and serialization for game data and save files |
+| Java Swing / AWT | JDK 17 | Graphical user interface and rendering |
+| Java Sound API (`javax.sound.sampled`) | JDK 17 | Sound effects and background music |
+| Java ImageIO | JDK 17 | Image loading |
+| Java NIO | JDK 17 | File handling and file locking for save data |
+| Java Concurrency (`java.util.concurrent`) | JDK 17 | Background tasks and threading |
+| Java Preferences / Logging | JDK 17 | User settings and logging |
+
+**Requirements:** JDK 17+ and Maven. Gson is downloaded automatically through Maven.
 
 ---
 
@@ -171,7 +182,7 @@ Developed by:
 
 | Detail | Description |
 |---|---|
-| Project Name | Chronicles of Knowledge |
+| Project Name | Ascend: Chronicles of Knowledge |
 | Genre | Educational RPG / Turn-Based Adventure |
 | Programming Language | Java |
 | Game Style | 8-bit / Retro-inspired |
@@ -193,6 +204,6 @@ This project was developed for educational purposes as part of an academic progr
 
 *Your memories are scattered. Your journey awaits.*
 
-**CHRONICLES OF KNOWLEDGE**
+**ASCEND: CHRONICLES OF KNOWLEDGE**
 
 </p>
