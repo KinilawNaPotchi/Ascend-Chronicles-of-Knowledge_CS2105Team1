@@ -36,7 +36,7 @@ final class BattleSummaryPanel extends JPanel {
         accent = won ? BattleArena.GOLD : new Color(255, 139, 128);
         Color detail = won ? new Color(255, 232, 184) : new Color(255, 202, 192);
         atmosphere = won ? new Color(248, 172, 59, 46) : new Color(226, 57, 65, 48);
-        glassTint = won ? new Color(62, 40, 22, 110) : new Color(65, 21, 39, 110);
+        glassTint = won ? new Color(48, 32, 25, 192) : new Color(52, 22, 36, 192);
         card.setOpaque(false);
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
         card.setBorder(BorderFactory.createEmptyBorder(14, 28, 14, 28));
@@ -170,7 +170,7 @@ final class BattleSummaryPanel extends JPanel {
         Polygon rim = new Polygon(new int[]{cut, w-cut, w, w, w-cut, cut, 0, 0},
                 new int[]{0, 0, cut, h-cut, h, h, h-cut, cut}, 8);
         g.setPaint(new GradientPaint(0, 0, glassTint,
-                w, h, new Color(16, 14, 26, 110)));
+                w, h, new Color(16, 14, 26, 182)));
         g.fillPolygon(rim);
         g.setColor(accent);
         g.drawPolygon(rim);
