@@ -258,7 +258,7 @@ public class MainMenu extends JFrame {
         try {
             var player = saves.currentPlayer();
             if (player.characterName().isBlank()) saves.saveName(player.username());
-            menuPanel.setPlayerName(player.username());
+            menuPanel.setPlayer(player.username(), player.level());
         } catch (UncheckedIOException error) {
             showSaveError(error);
             return;

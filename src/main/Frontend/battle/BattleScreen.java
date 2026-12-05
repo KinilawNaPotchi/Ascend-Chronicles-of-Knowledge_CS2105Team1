@@ -12,6 +12,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /** Standalone entry and the window that a portal's boss-selection callback can open. */
@@ -24,17 +25,28 @@ public final class BattleScreen {
             SwingUtilities.invokeLater(() -> open(owner, category, bossNumber, saves, onExit));
             return;
         }
+        BattlePanel.Outcome outcome;
+        int tier = bossNumber;
+        do {
+            outcome = showEncounter(owner, category, tier++, saves);
+        } while (outcome == BattlePanel.Outcome.NEXT_LEVEL);
+        onExit.accept(outcome);
+        if (outcome != BattlePanel.Outcome.LEFT) returnToMainMenu(owner);
+    }
+
+    private static BattlePanel.Outcome showEncounter(Window owner, Category category, int bossNumber, SaveManager saves) {
         GraphicsConfiguration screen = owner != null ? owner.getGraphicsConfiguration()
                 : GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
         JDialog window = new JDialog(owner, "Ascend • Guardian encounter", Dialog.ModalityType.DOCUMENT_MODAL, screen);
         window.setUndecorated(true);
+        var result = new AtomicReference<>(BattlePanel.Outcome.LEFT);
         try {
             BattlePanel panel = new BattlePanel(category, bossNumber, saves, outcome -> {
+                result.set(outcome);
                 window.dispose();
-                onExit.accept(outcome);
-                if (outcome != BattlePanel.Outcome.LEFT) returnToMainMenu(owner);
             });
-            window.setContentPane(panel);            window.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+            window.setContentPane(panel);
+            window.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
             window.addWindowListener(new WindowAdapter() {
                 @Override public void windowClosing(WindowEvent e) { panel.leaveWindow(); }
             });
@@ -48,8 +60,8 @@ public final class BattleScreen {
         } catch (IOException e) {
             window.dispose();
             JOptionPane.showMessageDialog(owner, e.getMessage(), "Battle artwork", JOptionPane.ERROR_MESSAGE);
-            onExit.accept(BattlePanel.Outcome.LEFT);
         }
+        return result.get();
     }
 
     private static void returnToMainMenu(Window owner) {
