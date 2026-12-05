@@ -15,27 +15,21 @@ public class BossManager {
         Boss math2 = new Boss(
                 "Continuum", 100, Category.MATHEMATICS, false
         );
-        Boss math3 = new Boss(
-                "Infinitra", 100, Category.MATHEMATICS, true
-        );
+        Boss math3 = new Infinitra();
         Boss science1 = new Boss(
                 "VOLT-EX", 100, Category.SCIENCE, false
         );
         Boss science2 = new Boss(
                 "CatalyX", 100, Category.SCIENCE, false
         );
-        Boss science3 = new Boss(
-                "GENEXIS", 100, Category.SCIENCE, true
-        );
+        Boss science3 = new Genexis();
         Boss programming1 = new Boss(
                 "RepetiAI", 100, Category.PROGRAMMING, false
         );
         Boss programming2 = new Boss(
                 "HaluGen", 100, Category.PROGRAMMING, false
         );
-        Boss programming3 = new Boss(
-                "ChatWise", 100, Category.PROGRAMMING, true
-        );
+        Boss programming3 = new ChatWise();
 
         bosses.add(math1);
         bosses.add(math2);
