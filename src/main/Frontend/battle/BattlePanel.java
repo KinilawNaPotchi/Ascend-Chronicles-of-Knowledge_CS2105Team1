@@ -38,6 +38,7 @@ public final class BattlePanel extends JPanel {
     private static final Color STONE_TEXT = new Color(26, 31, 41);
     private static final Color STONE_ACCENT = new Color(44, 58, 29);
     final BattleArena arena;
+    private final BattleAudio audio;
     private final BattleSession session;
     private final SaveManager saves;
     private final Consumer<Outcome> onExit;
@@ -68,6 +69,7 @@ public final class BattlePanel extends JPanel {
     private MatchSummary summary;
     private String bossName, heroName, question;
     private ShardCutscene shardCutscene;
+    private long shardRevealAt;
     private long clockOrigin, previewEnd;
     private long entranceStarted, nextCharacterAt, lineHoldUntil, feedbackUntil;
     private boolean started, closed;
@@ -79,7 +81,8 @@ public final class BattlePanel extends JPanel {
         this.saves = saves;
         this.number = number;
         boss = new BossManager().getBoss(category, number);
-        arena = new BattleArena(boss, number);
+        audio = new BattleAudio(boss);
+        arena = new BattleArena(boss, number, audio);
         session = new BattleSession(this, saves);
         setPreferredSize(new Dimension(960, 580));
         setBackground(INK);
@@ -146,6 +149,10 @@ public final class BattlePanel extends JPanel {
             return;
         }
         long now = System.nanoTime();
+        if (mode == Mode.FINALE && shardRevealAt != 0 && now - shardRevealAt >= 0) {
+            audio.shardObtained();
+            shardRevealAt = 0;
+        }
         if (mode == Mode.FINALE && arena.finaleFinished(now)) {
             showSummary();
             return;
@@ -272,6 +279,7 @@ public final class BattlePanel extends JPanel {
             closingLines.add(text);
             return CompletableFuture.completedFuture(null);
         }
+        audio.opening();
         advance = new CompletableFuture<>();
         arena.beginTyping(text);
         nextCharacterAt = System.nanoTime();
@@ -349,6 +357,7 @@ public final class BattlePanel extends JPanel {
     record AnswerPresentation(CompletableFuture<Void> impact, CompletableFuture<Void> resultShown) {}
 
     AnswerPresentation attack(boolean correct, String solution, int damage) {
+        audio.verdict(correct);
         String feedback = correct ? bossName + " loses " + damage + " HP."
                 : "The answer was " + solution + ". " + heroName + " loses " + damage + " HP.";
         verdict.setText(correct ? "Correct!" : "Incorrect.");
@@ -408,12 +417,16 @@ public final class BattlePanel extends JPanel {
         mode = Mode.FINALE;
         top.setVisible(false);
         deck.setVisible(false);
-        arena.showFinale(new BattleFinale(outcome == Outcome.VICTORY, shardCutscene, closingLines, System.nanoTime()));
+        long now = System.nanoTime();
+        audio.finale(outcome == Outcome.VICTORY);
+        if (shardCutscene != null) shardRevealAt = now + shardCutscene.revealTime();
+        arena.showFinale(new BattleFinale(outcome == Outcome.VICTORY, shardCutscene, closingLines, now));
         revalidate();
     }
 
     private void showSummary() {
         mode = Mode.SUMMARY;
+        audio.summary(outcome == Outcome.VICTORY);
         var results = new BattleSummaryPanel(bossName, number, summary, this::exit);
         arena.showSummary(results);
         revalidate();
@@ -429,6 +442,7 @@ public final class BattlePanel extends JPanel {
     }
 
     void message(String title, String text) {
+        audio.close();
         page(Mode.RESULT, title, text, "Encounter");
         action("Return", this::exit);
     }
@@ -471,6 +485,7 @@ public final class BattlePanel extends JPanel {
     private void close() {
         if (closed) return;
         closed = true;
+        audio.close();
         pulse.stop(); session.close(); arena.cancel();
         if (feedbackHold != null) feedbackHold.cancel(false);
         if (advance != null) advance.cancel(false);
