@@ -169,7 +169,7 @@ final class BattleSession implements BattleManager.BattleView {
     @Override public void showShard(int level) {
         int collected = level - 1;
         var lines = Story.shardLines(collected);
-        ui(() -> panel.shard(collected, lines));
+        ui(() -> panel.shard(level, lines));
     }
 
     @Override public void showMatchSummary(MatchSummary summary) {

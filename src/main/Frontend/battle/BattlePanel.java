@@ -82,7 +82,8 @@ public final class BattlePanel extends JPanel {
         this.number = number;
         boss = new BossManager().getBoss(category, number);
         audio = new BattleAudio(boss);
-        arena = new BattleArena(boss, number, audio);
+        int heroLevel = saves.accountExists() ? saves.currentPlayer().level() : 1;
+        arena = new BattleArena(boss, number, heroLevel, audio);
         session = new BattleSession(this, saves);
         setPreferredSize(new Dimension(960, 580));
         setBackground(INK);
@@ -403,7 +404,13 @@ public final class BattlePanel extends JPanel {
         leave.setEnabled(false);
     }
 
-    void shard(int collected, List<Story.Line> lines) {
+    void shard(int newLevel, List<Story.Line> lines) {
+        try {
+            arena.setHeroLevel(newLevel);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        int collected = newLevel - 1;
         shardCutscene = new ShardCutscene(boss.getCategory(), collected);
         closingLines.clear();
         for (var line : lines) {
