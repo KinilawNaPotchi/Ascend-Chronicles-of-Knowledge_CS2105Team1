@@ -1,41 +1,52 @@
 package backend.battle;
 
-import backend.model.Category;
 import backend.battle.BattleManager.BattleView;
 import backend.battle.BattleManager.Effect;
 import backend.battle.BattleManager.Skill;
 import backend.battle.BattleManager.Status;
+import backend.model.FinalBoss;
+import backend.model.FinalBoss.Trigger;
+import java.time.Duration;
 import java.util.Random;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 /** HP, meters and effects for one battle. All time amounts are in nanoseconds. */
-final class BattleCombat {
-    private static final long TICK_INTERVAL = SECONDS.toNanos(3);
+final class BattleCombat implements FinalBoss.SkillEffects {
+    private static final int FULL_SPECIAL_METER = 5;
     private final BattleHealth health;
+    private final FinalBoss finalBoss;
     private final Random random;
     private final BattleView view;
     private int skill;
     private int misses;
     private int special;
     private int burnTicksLeft;
-    private long timeToTick = TICK_INTERVAL;
+    private int burnDamage;
+    private long burnInterval;
+    private long timeToTick;
     private int corruptionTurns;
+    private int corruptedDamage;
     private boolean crossedHalfHP;
     private boolean corruptionQueued;
 
     BattleCombat(BattleHealth health, Random random, BattleView view) {
         this.health = health;
+        this.finalBoss = health.finalBoss();
         this.random = random;
         this.view = view;
-        if (health.isFinalBoss(Category.PROGRAMMING)) {
-            startCorruption();
+        if (triggersOn(Trigger.BATTLE_START_AND_HALF_HP)) {
+            finalBoss.useSpecialSkill(this);
         }
     }
 
+    private boolean triggersOn(Trigger trigger) {
+        return finalBoss != null && finalBoss.skillTrigger() == trigger;
+    }
+
     Status status(String characterName) {
-        boolean hasSpecial = health.isFinalBoss(Category.MATHEMATICS) || health.isFinalBoss(Category.SCIENCE);
         return new Status(characterName, health.getMainCharacterHP(), health.getBossName(),
-                health.getBossHP(), skill, misses, hasSpecial, special, burnTicksLeft, corruptionTurns);
+                health.getBossHP(), skill, misses, triggersOn(Trigger.FIVE_MISSED_ANSWERS),
+                special, burnTicksLeft, corruptionTurns);
     }
 
     int dealAnswerDamage(boolean correct, long elapsed) {
@@ -55,8 +66,8 @@ final class BattleCombat {
 
     private int damageBoss(int amount) {
         int before = health.getBossHP();
-        int lost = health.damageBoss(corruptionTurns > 0 ? 3 : amount);
-        if (health.isFinalBoss(Category.PROGRAMMING) && !crossedHalfHP && before > 50 && health.getBossHP() <= 50) {
+        int lost = health.damageBoss(corruptionTurns > 0 ? corruptedDamage : amount);
+        if (triggersOn(Trigger.BATTLE_START_AND_HALF_HP) && !crossedHalfHP && before > 50 && health.getBossHP() <= 50) {
             crossedHalfHP = true;
             corruptionQueued = true;
         }
@@ -71,19 +82,21 @@ final class BattleCombat {
         }
         if (!skillReady()) skill = 0;
         misses++;
-        if (health.isFinalBoss(Category.MATHEMATICS) || health.isFinalBoss(Category.SCIENCE)) {
-            special = Math.min(5, special + 1);
+        if (triggersOn(Trigger.FIVE_MISSED_ANSWERS)) {
+            special = Math.min(FULL_SPECIAL_METER, special + 1);
         }
         if (health.isBattleOver()) return;
         if (misses == 2) {
             misses = 0;
             view.showEffect(Effect.PASSIVE_HEAL, health.healBoss(5));
         }
-        if (special == 5 && health.isFinalBoss(Category.MATHEMATICS)) {
+        useChargedSkillIfReady();
+    }
+
+    private void useChargedSkillIfReady() {
+        if (special == FULL_SPECIAL_METER && burnTicksLeft == 0) {
             special = 0;
-            view.showEffect(Effect.PROOF_BY_RECOVERY, health.healBoss(random.nextInt(10, 16)));
-        } else if (special == 5 && burnTicksLeft == 0) {
-            startBurn();
+            finalBoss.useSpecialSkill(this);
         }
     }
 
@@ -111,19 +124,29 @@ final class BattleCombat {
         }
         if (corruptionQueued && corruptionTurns == 0 && !health.isBattleOver()) {
             corruptionQueued = false;
-            startCorruption();
+            finalBoss.useSpecialSkill(this);
         }
     }
 
-    private void startCorruption() {
-        corruptionTurns = 3;
+    @Override
+    public void healBoss(int minHP, int maxHP) {
+        int recovered = health.healBoss(random.nextInt(minHP, maxHP + 1));
+        view.showEffect(Effect.PROOF_BY_RECOVERY, recovered);
+    }
+
+    @Override
+    public void fixBossDamagePerHit(int damage, int turns) {
+        corruptedDamage = damage;
+        corruptionTurns = turns;
         view.showEffect(Effect.CORRUPTION_STARTED, corruptionTurns);
     }
 
-    private void startBurn() {
-        special = 0;
-        burnTicksLeft = 20;
-        timeToTick = TICK_INTERVAL;
+    @Override
+    public void burnPlayer(int damagePerTick, Duration interval, int ticks) {
+        burnDamage = damagePerTick;
+        burnTicksLeft = ticks;
+        burnInterval = interval.toNanos();
+        timeToTick = burnInterval;
         view.showEffect(Effect.BURN_STARTED, burnTicksLeft);
     }
 
@@ -135,12 +158,12 @@ final class BattleCombat {
         // A delayed UI update can cover several ticks, even the start of a queued burn.
         while (burnTicksLeft > 0 && elapsed >= timeToTick) {
             elapsed -= timeToTick;
-            timeToTick = TICK_INTERVAL;
+            timeToTick = burnInterval;
             burnTicksLeft--;
-            view.showEffect(Effect.BURN_DAMAGE, health.damageMainCharacter(1));
+            view.showEffect(Effect.BURN_DAMAGE, health.damageMainCharacter(burnDamage));
             if (burnTicksLeft == 0) view.showEffect(Effect.BURN_ENDED, 0);
             if (health.isBattleOver()) return;
-            if (burnTicksLeft == 0 && special == 5) startBurn();
+            if (burnTicksLeft == 0) useChargedSkillIfReady();
         }
         if (burnTicksLeft > 0) timeToTick -= elapsed;
     }
