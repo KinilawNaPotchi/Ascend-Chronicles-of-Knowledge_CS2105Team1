@@ -80,6 +80,7 @@ final class BattleArena extends JPanel {
     private final BreakIterator characters = BreakIterator.getCharacterInstance();
     private BattleDeck deck;
     private BattleFinale finale;
+    private BattleFinale.Line finaleLine;
     private long summaryStarted;
 
     BattleArena(Boss boss, int tier, BattleAudio audio) throws IOException {
@@ -191,7 +192,8 @@ final class BattleArena extends JPanel {
 
     void showFinale(BattleFinale finale) {
         this.finale = finale;
-        setDialogue(finale.dialogueAt(System.nanoTime()));
+        setDialogue(null);
+        updateFinaleLine(finale.dialogueAt(System.nanoTime()));
         getAccessibleContext().setAccessibleName(finale.title());
     }
 
@@ -199,9 +201,17 @@ final class BattleArena extends JPanel {
         return finale != null && finale.finished(now);
     }
 
+    private void updateFinaleLine(BattleFinale.Line line) {
+        if (line == finaleLine) return;
+        finaleLine = line;
+        setDialogue(line == null ? null : line.caption());
+        audio.dialogue(line == null ? null : line.speaker());
+    }
+
     void showSummary(BattleSummaryPanel results) {
         summaryStarted = System.nanoTime();
         finale = null;
+        updateFinaleLine(null);
         metersVisible = false;
         setDialogue(null);
         getAccessibleContext().setAccessibleName("Match summary");
@@ -246,8 +256,7 @@ final class BattleArena extends JPanel {
 
     void tick() {
         if (finale != null) {
-            String caption = finale.dialogueAt(System.nanoTime());
-            if (!java.util.Objects.equals(caption, dialogue)) setDialogue(caption);
+            updateFinaleLine(finale.dialogueAt(System.nanoTime()));
         }
         if (cue != null) {
             double t = fraction();

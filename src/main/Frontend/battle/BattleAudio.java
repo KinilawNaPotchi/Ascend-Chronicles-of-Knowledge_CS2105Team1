@@ -13,6 +13,7 @@ import java.util.prefs.Preferences;
 
 /** Audio owned by one encounter. The Swing thread only dispatches cues. */
 final class BattleAudio {
+    enum Speaker { HERO, BOSS, GUARDIAN, NARRATOR }
     private enum Theme {
         MATH("math", "infinitra", "starProjectile", "star_ultimate", "lesser_boss_celestial_hit", "celestial_hit"),
         SCIENCE("science", "genexis", "missile-default", "missile-ulti", "lesser_boss_robot_hit", "sciBoss_hit"),
@@ -35,6 +36,7 @@ final class BattleAudio {
     private final boolean finalBoss;
     private final Preferences settings = Preferences.userRoot().node("ascend/chronicles-of-knowledge/settings");
     private final Map<String, Clip> clips = new HashMap<>();
+    private Clip dialogueClip;
     private final ExecutorService effects = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "Battle sound effects");
         thread.setDaemon(true);
@@ -98,8 +100,26 @@ final class BattleAudio {
     private void resultSound(boolean won) { play(won ? "gamewin" : "gameDefeat"); }
     void shardObtained() { play("fragmentObtained"); }
 
+    void dialogue(Speaker speaker) {
+        if (closed) return;
+        effects.execute(() -> {
+            if (dialogueClip != null) {
+                dialogueClip.stop();
+                dialogueClip = null;
+            }
+            if (closed || speaker == null || !settings.getBoolean("soundEffectsEnabled", true)) return;
+            String name = switch (speaker) {
+                case HERO -> "mcDialogue";
+                case BOSS -> finalBoss ? "finalBossesDialogue" : "lesserBossesDialogue";
+                case GUARDIAN -> "guardianEntitydialogue";
+                case NARRATOR -> "narratorBlip";
+            };
+            dialogueClip = playClip("dialogueBlip/" + name);
+        });
+    }
+
     private static URL resource(String file) throws IOException {
-        String path = "/sfx/battleSFX/" + file;
+        String path = "/sfx/" + file;
         URL url = BattleAudio.class.getResource(path);
         return url != null ? url : Path.of("resources" + path).toUri().toURL();
     }
@@ -107,14 +127,19 @@ final class BattleAudio {
     private void play(String name) {
         if (closed || !settings.getBoolean("soundEffectsEnabled", true)) return;
         effects.execute(() -> {
-            if (closed) return;
-            if (!clips.containsKey(name)) clips.put(name, loadEffect(name));
-            Clip clip = clips.get(name);
-            if (clip == null || closed) return;
+            if (!closed) playClip("battleSFX/" + name);
+        });
+    }
+
+    private Clip playClip(String name) {
+        if (!clips.containsKey(name)) clips.put(name, loadEffect(name));
+        Clip clip = clips.get(name);
+        if (clip != null && !closed) {
             clip.stop();
             clip.setFramePosition(0);
             clip.start();
-        });
+        }
+        return clip;
     }
 
     private static Clip loadEffect(String name) {
@@ -134,7 +159,7 @@ final class BattleAudio {
         String file = finalBoss ? theme.music : "lesserboss-bgm.mp3";
         byte[] buffer = new byte[4096];
         try {
-            URL track = resource(file);
+            URL track = resource("battleSFX/" + file);
             while (!musicStopped) {
                 try (AudioInputStream input = AudioSystem.getAudioInputStream(track)) {
                     AudioFormat source = input.getFormat();

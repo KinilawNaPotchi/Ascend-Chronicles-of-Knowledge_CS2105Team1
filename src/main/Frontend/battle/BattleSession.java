@@ -141,7 +141,7 @@ final class BattleSession implements BattleManager.BattleView {
             return;
         }
         resolvingAnswer = true;
-        var presentation = onScreen(() -> panel.attack(result == BattleManager.AnswerResult.CORRECT, q.answer(), damage));
+        var presentation = onScreen(() -> panel.attack(result == BattleManager.AnswerResult.CORRECT, damage));
         resultShown = presentation.resultShown();
         await(presentation.impact());
     }

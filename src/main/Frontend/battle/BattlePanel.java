@@ -61,7 +61,7 @@ public final class BattlePanel extends JPanel {
     private final BattleDeck deck;
     private final Timer pulse;
     private final JButton leave;
-    private final List<String> closingLines = new ArrayList<>();
+    private final List<BattleFinale.Line> closingLines = new ArrayList<>();
     private CompletableFuture<Void> advance;
     private CompletableFuture<Void> feedbackHold;
     private Mode mode = Mode.ENTRANCE;
@@ -276,7 +276,9 @@ public final class BattlePanel extends JPanel {
     CompletableFuture<Void> dialogue(String text) {
         if (outcome != null) {
             // Collect both speakers before presenting the ending, including any shard award.
-            closingLines.add(text);
+            // The encounter delivers the boss's closing line followed by the hero's reply.
+            var speaker = closingLines.isEmpty() ? BattleAudio.Speaker.BOSS : BattleAudio.Speaker.HERO;
+            closingLines.add(new BattleFinale.Line(text, speaker));
             return CompletableFuture.completedFuture(null);
         }
         audio.opening();
@@ -356,10 +358,9 @@ public final class BattlePanel extends JPanel {
 
     record AnswerPresentation(CompletableFuture<Void> impact, CompletableFuture<Void> resultShown) {}
 
-    AnswerPresentation attack(boolean correct, String solution, int damage) {
+    AnswerPresentation attack(boolean correct, int damage) {
         audio.verdict(correct);
-        String feedback = correct ? bossName + " loses " + damage + " HP."
-                : "The answer was " + solution + ". " + heroName + " loses " + damage + " HP.";
+        String feedback = (correct ? bossName : heroName) + " loses " + damage + " HP.";
         verdict.setText(correct ? "Correct!" : "Incorrect.");
         page(Mode.FEEDBACK, "", "", "Turn details");
         turnDetails.setText(feedback);
@@ -407,7 +408,12 @@ public final class BattlePanel extends JPanel {
         closingLines.clear();
         for (var line : lines) {
             String speaker = line.speaker().equals("MC") ? heroName : line.speaker();
-            closingLines.add(speaker + ": " + line.text());
+            var voice = switch (line.speaker()) {
+                case "MC" -> BattleAudio.Speaker.HERO;
+                case "Remnis", "The Cosmic Arbiter" -> BattleAudio.Speaker.GUARDIAN;
+                default -> BattleAudio.Speaker.NARRATOR;
+            };
+            closingLines.add(new BattleFinale.Line(speaker + ": " + line.text(), voice));
         }
     }
 
