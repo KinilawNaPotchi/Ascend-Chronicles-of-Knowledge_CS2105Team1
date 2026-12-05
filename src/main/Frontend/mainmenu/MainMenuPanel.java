@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.prefs.Preferences;
 
 public final class MainMenuPanel extends JPanel {
+    private static final int PROFILE_ICON_SIZE = 80;
     private final BufferedImage character = MenuArtwork.load("mainCharacter/firstStage.png");
 
     // KAREN_ABOUT_US: Replace this text with Karen's finished introduction.
@@ -44,21 +45,18 @@ public final class MainMenuPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(20, 24, 20, 24));
 
         // Scale the square portrait once and place it next to the saved username.
-        JLabel portraitSlot = new JLabel();
-        portraitSlot.setPreferredSize(new Dimension(48, 48));
         BufferedImage portrait = MenuArtwork.load("placeholders/playerProfile.png");
         if (portrait != null) {
-            Image scaled = portrait.getScaledInstance(48, 48, Image.SCALE_REPLICATE);
-            portraitSlot.setIcon(new ImageIcon(scaled, "Player portrait"));
+            Image scaled = portrait.getScaledInstance(PROFILE_ICON_SIZE, PROFILE_ICON_SIZE, Image.SCALE_REPLICATE);
+            username.setIcon(new ImageIcon(scaled, "Player portrait"));
         }
 
         username.setForeground(new Color(15, 19, 49));
-        username.setFont(new Font(Font.MONOSPACED, Font.BOLD, 17));
+        username.setFont(new Font(Font.MONOSPACED, Font.BOLD, 26));
         username.putClientProperty("html.disable", true);
 
-        JPanel player = row(FlowLayout.LEFT);
-        player.add(portraitSlot);
-        player.add(username);
+        username.setIconTextGap(12);
+        username.setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
 
         // Upper right: settings.
         JButton settingsButton = new GameButton("Settings");
@@ -72,7 +70,7 @@ public final class MainMenuPanel extends JPanel {
 
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(player, BorderLayout.CENTER);
+        top.add(username, BorderLayout.CENTER);
         top.add(actions, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
 
@@ -164,12 +162,32 @@ public final class MainMenuPanel extends JPanel {
         });
         options.add(policiesButton);
 
-        showInfoDialog(this, "Settings", options);
+        JPanel centered = row(FlowLayout.CENTER);
+        centered.add(options);
+        showInfoDialog(this, "Settings", centered);
     }
 
     private JCheckBox audioSwitch(String label, String key) {
         boolean enabled = settings.getBoolean(key, true);
         JCheckBox toggle = new JCheckBox(label + (enabled ? " on" : " off"), enabled);
+        toggle.setFont(toggle.getFont().deriveFont(24f));
+        Icon check = UIManager.getIcon("CheckBox.icon");
+        if (check != null && check.getIconWidth() > 0 && check.getIconHeight() > 0) {
+            toggle.setIcon(new Icon() {
+                public int getIconWidth() { return 20; }
+                public int getIconHeight() { return 20; }
+                public void paintIcon(Component c, Graphics graphics, int x, int y) {
+                    Graphics2D g = (Graphics2D) graphics.create();
+                    g.translate(x, y);
+                    g.scale(20.0 / check.getIconWidth(), 20.0 / check.getIconHeight());
+                    check.paintIcon(c, g, 0, 0);
+                    g.dispose();
+                }
+            });
+        }
+        toggle.setIconTextGap(8);
+        toggle.setHorizontalAlignment(SwingConstants.CENTER);
+        toggle.setContentAreaFilled(false);
         toggle.setOpaque(false);
         toggle.setForeground(new Color(31, 33, 29));
 
@@ -224,7 +242,8 @@ public final class MainMenuPanel extends JPanel {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,
                     RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-            g.drawImage(FRAME, 0, 0, getWidth(), getHeight(), this);
+            // Crop the transparent rim of infoContainer.png to fill the dialog.
+            g.drawImage(FRAME, 0, 0, getWidth(), getHeight(), 237, 170, 2884, 2313, this);
             g.dispose();
         }
     }
