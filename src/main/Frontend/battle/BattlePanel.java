@@ -10,6 +10,7 @@ import backend.model.MainCharacter;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.plaf.basic.BasicButtonUI;
 import java.awt.*;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -82,7 +83,9 @@ public final class BattlePanel extends JPanel {
         top.setBackground(INK); top.setBorder(new EmptyBorder(7, 14, 7, 12));
         String dimension = category.name().charAt(0) + category.name().substring(1).toLowerCase(Locale.ROOT);
         top.add(label(dimension + "   /   Guardian " + number, 19, PALE), BorderLayout.WEST);
-        leave = button("Leave", this::exit);
+        leave = new JButton("Leave");
+        leave.setUI(new BasicButtonUI());
+        styleButton(leave, this::exit);
         top.add(leave, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
         add(arena, BorderLayout.CENTER);
