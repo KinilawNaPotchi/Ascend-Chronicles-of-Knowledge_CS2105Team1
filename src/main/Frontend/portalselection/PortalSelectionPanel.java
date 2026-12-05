@@ -6,6 +6,7 @@ import java.awt.*;
 import java.awt.event.HierarchyEvent;
 import java.net.URL;
 import Frontend.utils.FontManager;
+import Frontend.utils.GameButton;
 import Frontend.utils.MenuArtwork;
 import Frontend.utils.PngArtwork;
 import java.awt.image.BufferedImage;
@@ -128,7 +129,7 @@ public final class PortalSelectionPanel extends JPanel {
         // BACK BUTTON
         // ==========================================
 
-        JButton back = new JButton("Back");
+        JButton back = new GameButton("Back");
 
         back.setFont(FontManager.regular(back.getFont().getSize2D()));
         back.addActionListener(event -> onBack.run());
@@ -246,7 +247,7 @@ public final class PortalSelectionPanel extends JPanel {
         );
 
         BufferedImage portal = PngArtwork.load("/assets/portal/" + filename, 320);
-        button.setIcon(new ImageIcon(portal.getScaledInstance(104, 104, Image.SCALE_REPLICATE)));
+        button.putClientProperty("portalArtwork", portal);
 
         button.addActionListener(event -> {
             playPortalSound.run();
@@ -276,10 +277,20 @@ public final class PortalSelectionPanel extends JPanel {
             int width = getWidth();
             int height = getHeight();
 
-            int tileWidth = Math.min(190, width / 3);
-            int tileHeight = Math.min(148, height);
+            int tileWidth = Math.min(216, width * 3 / 10);
+            int tileHeight = Math.min(236, height);
 
             for (int i = 0; i < portals.length; i++) {
+                JButton portal = portals[i];
+                Insets insets = portal.getInsets();
+                int labelHeight = portal.getFontMetrics(portal.getFont()).getHeight();
+                int size = Math.max(1, Math.min(192, Math.min(
+                        tileWidth - insets.left - insets.right,
+                        tileHeight - insets.top - insets.bottom - labelHeight - portal.getIconTextGap())));
+                if (portal.getIcon() == null || portal.getIcon().getIconWidth() != size) {
+                    Image artwork = (Image) portal.getClientProperty("portalArtwork");
+                    portal.setIcon(new ImageIcon(artwork.getScaledInstance(size, size, Image.SCALE_REPLICATE)));
+                }
 
                 // Left and right islands sit lower
                 // than the middle island.
