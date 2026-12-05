@@ -132,6 +132,21 @@ By integrating academic questions into an adventure-style game, players can prac
 
 ---
 
+## OOP Concepts
+
+| OOP Concept | How It Is Used |
+|---|---|
+| Classes and Objects | `Character`, `Boss`, and `BattleManager` model the game's characters and battle logic. |
+| Methods | `submitAnswer()`, `takeDamage()`, and `heal()` perform game actions. |
+| Encapsulation | `Character` protects its health fields and changes health through methods. |
+| Inheritance | `Boss` and `MainCharacter` extend `Character`. |
+| Polymorphism | Different enemy types and weapons can implement attacks or behaviors differently. |
+| Abstraction | The `BattleView` interface defines updates that battle screens must handle. |
+| Exception Handling | `BattleResourceManager` handles file-reading errors, while invalid answers return `INVALID_CHOICE`. |
+| Array/Data Handling | Lists track questions, maps store scores and question data, and `SaveManager` saves progress as JSON. |
+
+---
+
 ## Technologies Used
 
 - **Java** – Primary programming language.
