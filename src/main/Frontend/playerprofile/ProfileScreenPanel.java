@@ -6,6 +6,7 @@ import backend.battle.SaveManager;
 import java.io.UncheckedIOException;
 import javax.swing.*;
 import java.awt.*;
+import java.awt.image.BufferedImage;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 import java.awt.event.KeyAdapter;
@@ -17,6 +18,8 @@ public class ProfileScreenPanel extends JPanel {
             new String[]{"Female", "Male"}
     );
     private final JTextField ageField = new JTextField(20);
+    private Runnable playConfirm = () -> {};
+    private Runnable playCancel = () -> {};
 
     public ProfileScreenPanel(Preferences profile, SaveManager saves, Runnable onStart, Runnable onBack) {
         setLayout(new GridBagLayout());
@@ -148,6 +151,62 @@ public class ProfileScreenPanel extends JPanel {
         ageField.addKeyListener(typingListener);
     }
 
+    public void setConfirmationSounds(Runnable playConfirm, Runnable playCancel) {
+        this.playConfirm = playConfirm;
+        this.playCancel = playCancel;
+    }
+
+    private boolean confirmNewGame() {
+        BufferedImage artwork = MenuArtwork.load("placeholders/questionContainer.png");
+        JPanel panel = new JPanel(new BorderLayout(0, 10)) {
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                super.paintComponent(graphics);
+                if (artwork == null) return;
+                Graphics2D g = (Graphics2D) graphics.create();
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+                g.drawImage(artwork, 0, 0, getWidth(), getHeight(), this);
+                g.dispose();
+            }
+        };
+        panel.setBorder(BorderFactory.createEmptyBorder(30, 58, 30, 58));
+        JLabel question = new JLabel(
+                "<html><center>Start a new game and replace your current<br>player and boss progress?</center></html>",
+                SwingConstants.CENTER);
+        question.setForeground(new Color(31, 33, 29));
+        panel.add(question, BorderLayout.CENTER);
+
+        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this), "New Game",
+                Dialog.ModalityType.DOCUMENT_MODAL);
+        boolean[] confirmed = {false};
+        JButton yes = new GameButton("Yes");
+        JButton no = new GameButton("No");
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        buttons.setOpaque(false);
+        for (JButton button : new JButton[]{yes, no}) {
+            button.setFont(button.getFont().deriveFont(20f));
+            button.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+            button.setPreferredSize(new Dimension(112, 44));
+            buttons.add(button);
+        }
+        yes.addActionListener(event -> {
+            confirmed[0] = true;
+            dialog.dispose();
+        });
+        no.addActionListener(event -> dialog.dispose());
+        panel.add(buttons, BorderLayout.SOUTH);
+        dialog.setContentPane(panel);
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        dialog.getRootPane().setDefaultButton(no);
+        panel.registerKeyboardAction(event -> dialog.dispose(), KeyStroke.getKeyStroke("ESCAPE"),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialog.pack();
+        dialog.setResizable(false);
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+        return confirmed[0];
+    }
+
     private void saveProfile(Preferences profile, SaveManager saves, Runnable onStart) {
         String username = usernameField.getText().trim();
         if (username.isEmpty() || username.length() > 24) {
@@ -170,16 +229,12 @@ public class ProfileScreenPanel extends JPanel {
 
         boolean replace = saves.accountExists();
         if (replace || !profile.get("username", "").isEmpty()) {
-            int choice = JOptionPane.showConfirmDialog(
-                    this,
-                    "Start a new game and replace your current player and boss progress?",
-                    "New Game",
-                    JOptionPane.YES_NO_OPTION
-            );
-            if (choice != JOptionPane.YES_OPTION) {
+            if (!confirmNewGame()) {
+                playCancel.run();
                 return;
             }
         }
+        playConfirm.run();
 
         try {
             saves.newGame(username, age, username, replace);
