@@ -88,6 +88,7 @@ public class MainMenu extends JFrame {
         content.add(signupScene, "signup");
 
         signupPanel.setTypingSound(menuPanel::playTypingSound);
+        signupPanel.setConfirmationSounds(menuPanel::playClick, menuPanel::playBackSound);
 
         content.add(menuPanel, "menu");
         content.add(createPortalScreen(), "portals");
@@ -238,7 +239,6 @@ public class MainMenu extends JFrame {
     }
 
     private void startGameFromSignup() {
-        menuPanel.playClick();
         screens.show(content, "opening-story");
         getRootPane().setDefaultButton(null);
     }
