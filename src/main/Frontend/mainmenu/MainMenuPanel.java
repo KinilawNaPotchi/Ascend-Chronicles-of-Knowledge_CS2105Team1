@@ -16,7 +16,9 @@ import java.util.prefs.Preferences;
 
 public final class MainMenuPanel extends JPanel {
     private static final int PROFILE_ICON_SIZE = 80;
-    private final BufferedImage character = MenuArtwork.load("mainCharacter/firstStage.png");
+    private final MenuCharacter character = new MenuCharacter();
+    private final MenuScenery scenery = MenuArtwork.OPENING != null && MenuArtwork.FOREGROUND != null
+            ? new MenuScenery(MenuArtwork.OPENING, MenuArtwork.FOREGROUND) : null;
 
     // KAREN_ABOUT_US: Replace this text with Karen's finished introduction.
     private static final String ABOUT_US =
@@ -32,6 +34,17 @@ public final class MainMenuPanel extends JPanel {
 
     private final JLabel username = new JLabel();
     private final JPanel footer = new JPanel(new BorderLayout());
+    private final JButton playButton;
+    private long lastFrame;
+    private double sceneryTime;
+    private final Timer animationTimer = new Timer(33, event -> {
+        long now = System.nanoTime();
+        double elapsed = Math.min(.1, (now - lastFrame) / 1e9);
+        character.advance(elapsed);
+        sceneryTime += elapsed;
+        lastFrame = now;
+        repaint();
+    });
     private final Runnable onMusicChanged;
     private Clip click;
     private Clip back;
@@ -40,6 +53,7 @@ public final class MainMenuPanel extends JPanel {
     private boolean audioLoaded;
 
     public MainMenuPanel(JButton playButton, Runnable onPlay, Runnable onMusicChanged) {
+        this.playButton = playButton;
         this.onMusicChanged = onMusicChanged;
         setLayout(new BorderLayout(16, 16));
         setBackground(new Color(23, 29, 45));
@@ -113,14 +127,19 @@ public final class MainMenuPanel extends JPanel {
         addHierarchyListener(event -> {
             if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
                 if (isShowing()) {
+                    lastFrame = System.nanoTime();
+                    animationTimer.start();
                     loadAudio();
+                } else {
+                    animationTimer.stop();
                 }
             }
         });
     }
 
-    public void setPlayerName(String name) {
+    public void setPlayer(String name, int level) {
         username.setText(name);
+        character.setLevel(level);
     }
 
     private static JPanel row(int alignment) {
@@ -139,13 +158,11 @@ public final class MainMenuPanel extends JPanel {
                 RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR
         );
 
-        MenuArtwork.drawCover(g, MenuArtwork.MENU, getWidth(), getHeight());
+        if (scenery != null) scenery.paint(g, getWidth(), getHeight(), sceneryTime);
+        else MenuArtwork.drawCover(g, MenuArtwork.MENU, getWidth(), getHeight());
 
-        if (character != null) {
-            int height = Math.min(150, getHeight() / 4);
-            int width = character.getWidth() * height / character.getHeight();
-            g.drawImage(character, 24, footer.getY() - height, width, height, null);
-        }
+        Rectangle playBounds = SwingUtilities.convertRectangle(footer, playButton.getBounds(), this);
+        character.paint(g, getHeight(), playBounds);
 
         g.dispose();
     }

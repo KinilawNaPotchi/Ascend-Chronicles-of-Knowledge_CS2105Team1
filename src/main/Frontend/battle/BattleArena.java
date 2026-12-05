@@ -1,6 +1,7 @@
 package Frontend.battle;
 
 import Frontend.utils.BossArtwork;
+import Frontend.utils.HeroArtwork;
 import backend.battle.BattleManager.Status;
 import backend.model.Boss;
 import backend.model.MainCharacter;
@@ -106,15 +107,7 @@ final class BattleArena extends JPanel {
     }
 
     static BufferedImage loadHeroSprite(int level, boolean battlePose) throws IOException {
-        String stage = switch (level) {
-            case 1 -> "firstStage";
-            case 2 -> "secondStage";
-            case 3 -> "thirdStage";
-            case 4 -> "finalStage";
-            default -> throw new IllegalArgumentException("Unknown hero level: " + level);
-        };
-        String file = stage + (battlePose ? "Battle.png" : ".png");
-        return BossArtwork.readSprite(Path.of("resources/assets/mainCharacter", file));
+        return BossArtwork.readSprite(Path.of("resources/assets", HeroArtwork.path(level, battlePose)));
     }
 
     private static Font loadFont() {

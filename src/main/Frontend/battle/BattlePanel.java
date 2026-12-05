@@ -26,7 +26,7 @@ import static Frontend.battle.BattleArena.*;
 
 /** Single-use battle card. Create and display on Swing's event thread. */
 public final class BattlePanel extends JPanel {
-    public enum Outcome { VICTORY, DEFEAT, LEFT }
+    public enum Outcome { VICTORY, DEFEAT, LEFT, NEXT_LEVEL }
     private enum Mode { ENTRANCE, OPENING, READING, ANSWERING, RESOLVING, FEEDBACK, SKILLS, FINALE, SUMMARY, RESULT }
     private static final long ENTRANCE_NANOS = TimeUnit.MILLISECONDS.toNanos(1100);
     private static final long CHARACTER_INTERVAL = TimeUnit.MILLISECONDS.toNanos(32);
@@ -442,11 +442,12 @@ public final class BattlePanel extends JPanel {
     private void showSummary() {
         mode = Mode.SUMMARY;
         audio.summary(outcome == Outcome.VICTORY);
-        var results = new BattleSummaryPanel(bossName, number, summary, this::exit);
+        Runnable nextLevel = summary.victory() && !boss.isFinalBoss() ? () -> exit(Outcome.NEXT_LEVEL) : null;
+        var results = new BattleSummaryPanel(bossName, number, summary, nextLevel, this::exit);
         arena.showSummary(results);
         revalidate();
         repaint();
-        results.focusMainMenu();
+        results.focusPrimaryAction();
         if (shardCutscene != null && shardCutscene.collected == 3) {
             try {
                 saves.completeScene(Story.Scene.ENDING);
@@ -492,9 +493,13 @@ public final class BattlePanel extends JPanel {
     }
 
     private void exit() {
+        exit(outcome == null ? Outcome.LEFT : outcome);
+    }
+
+    private void exit(Outcome destination) {
         if (closed) return;
         close();
-        onExit.accept(outcome == null ? Outcome.LEFT : outcome);
+        onExit.accept(destination);
     }
 
     private void close() {

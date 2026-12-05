@@ -21,7 +21,7 @@ final class BattleSummaryPanel extends JPanel {
     private final Color accent;
     private final Color atmosphere;
     private final Color glassTint;
-    private final JButton mainMenu = new JButton("Main Menu");
+    private final JButton primaryAction;
     private final JPanel card = new JPanel() {
         @Override protected void paintComponent(Graphics graphics) {
             super.paintComponent(graphics);
@@ -29,7 +29,7 @@ final class BattleSummaryPanel extends JPanel {
         }
     };
 
-    BattleSummaryPanel(String bossName, int bossTier, MatchSummary summary, Runnable returnToMenu) {
+    BattleSummaryPanel(String bossName, int bossTier, MatchSummary summary, Runnable nextLevel, Runnable returnToMenu) {
         super(null);
         setOpaque(false);
         boolean won = summary.victory();
@@ -64,19 +64,31 @@ final class BattleSummaryPanel extends JPanel {
         }
         card.add(gap(14));
 
-        mainMenu.setFont(BattleArena.PIXEL.deriveFont(32f));
-        mainMenu.setForeground(accent);
-        mainMenu.setBackground(won ? new Color(56, 43, 27) : new Color(56, 29, 39));
-        mainMenu.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        mainMenu.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(accent),
-                BorderFactory.createEmptyBorder(4, 16, 4, 16)));
-        mainMenu.addActionListener(e -> returnToMenu.run());
-        JPanel footer = new JPanel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         footer.setOpaque(false);
         footer.setAlignmentX(LEFT_ALIGNMENT);
+        JButton mainMenu = actionButton("Main Menu", returnToMenu, won);
+        if (nextLevel != null) {
+            primaryAction = actionButton("Next Level", nextLevel, won);
+            footer.add(primaryAction);
+        } else {
+            primaryAction = mainMenu;
+        }
         footer.add(mainMenu);
         card.add(footer);
         add(card);
+    }
+
+    private JButton actionButton(String text, Runnable action, boolean won) {
+        JButton button = new JButton(text);
+        button.setFont(BattleArena.PIXEL.deriveFont(32f));
+        button.setForeground(accent);
+        button.setBackground(won ? new Color(56, 43, 27) : new Color(56, 29, 39));
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        button.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(accent),
+                BorderFactory.createEmptyBorder(4, 16, 4, 16)));
+        button.addActionListener(e -> action.run());
+        return button;
     }
 
     @Override public void doLayout() {
@@ -150,10 +162,10 @@ final class BattleSummaryPanel extends JPanel {
         return "%d:%02d".formatted(time.toMinutes(), time.toSecondsPart());
     }
 
-    void focusMainMenu() {
+    void focusPrimaryAction() {
         JRootPane root = getRootPane();
-        if (root != null) root.setDefaultButton(mainMenu);
-        mainMenu.requestFocusInWindow();
+        if (root != null) root.setDefaultButton(primaryAction);
+        primaryAction.requestFocusInWindow();
     }
 
     @Override protected void paintComponent(Graphics graphics) {
