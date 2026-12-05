@@ -287,11 +287,18 @@ public final class BattlePanel extends JPanel {
             return CompletableFuture.completedFuture(null);
         }
         audio.opening();
+        audio.dialogue(dialogueSpeaker(text));
         advance = new CompletableFuture<>();
         arena.beginTyping(text);
         nextCharacterAt = System.nanoTime();
         lineHoldUntil = 0;
         return advance;
+    }
+
+    private BattleAudio.Speaker dialogueSpeaker(String text) {
+        if (text.startsWith(heroName + ": ")) return BattleAudio.Speaker.HERO;
+        if (text.startsWith(bossName + ": ")) return BattleAudio.Speaker.BOSS;
+        return null;
     }
 
     void preview(String text) {

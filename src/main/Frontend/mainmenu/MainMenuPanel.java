@@ -7,6 +7,8 @@ import javax.sound.sampled.*;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.HierarchyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.net.URL;
@@ -237,11 +239,16 @@ public final class MainMenuPanel extends JPanel {
         text.setCaretPosition(0);
         text.setOpaque(false);
         text.setForeground(new Color(31, 33, 29));
+        text.setFont(FontManager.regular(22f));
+        text.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+        text.setFocusable(false);
 
         JScrollPane scroll = new JScrollPane(text);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         scroll.setOpaque(false);
         scroll.getViewport().setOpaque(false);
+        scroll.getVerticalScrollBar().setUnitIncrement(22);
+        scroll.setPreferredSize(new Dimension(650, 285));
         showInfoDialog(owner, heading, scroll);
     }
 
@@ -250,7 +257,7 @@ public final class MainMenuPanel extends JPanel {
 
         InfoPanel() {
             super(new BorderLayout(0, 12));
-            setBorder(BorderFactory.createEmptyBorder(45, 65, 48, 65));
+            setBorder(BorderFactory.createEmptyBorder(38, 62, 38, 62));
         }
 
         @Override
@@ -269,8 +276,14 @@ public final class MainMenuPanel extends JPanel {
     private void showInfoDialog(Component owner, String title, JComponent body) {
         JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(owner), title,
                 Dialog.ModalityType.DOCUMENT_MODAL);
+        dialog.setUndecorated(true);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         InfoPanel frame = new InfoPanel();
+        JLabel heading = new JLabel(title, SwingConstants.CENTER);
+        heading.setFont(FontManager.bold(34f));
+        heading.setForeground(new Color(57, 76, 25));
+        heading.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
+        frame.add(heading, BorderLayout.NORTH);
         frame.add(body, BorderLayout.CENTER);
 
         JButton ok = new GameButton("OK");
@@ -281,14 +294,66 @@ public final class MainMenuPanel extends JPanel {
         JPanel footer = row(FlowLayout.CENTER);
         footer.add(ok);
         frame.add(footer, BorderLayout.SOUTH);
-        dialog.setContentPane(frame);
+
+        JPanel window = new JPanel(new BorderLayout());
+        window.setOpaque(false);
+        window.add(dialogBar(dialog), BorderLayout.NORTH);
+        window.add(frame, BorderLayout.CENTER);
+        dialog.setContentPane(window);
         dialog.getRootPane().setDefaultButton(ok);
+        dialog.getRootPane().setBorder(BorderFactory.createEmptyBorder());
         frame.registerKeyboardAction(event -> dialog.dispose(), KeyStroke.getKeyStroke("ESCAPE"),
                 JComponent.WHEN_IN_FOCUSED_WINDOW);
         dialog.pack();
         dialog.setResizable(false);
         dialog.setLocationRelativeTo(owner);
         dialog.setVisible(true);
+    }
+
+    private JComponent dialogBar(JDialog dialog) {
+        JPanel bar = new JPanel(new BorderLayout());
+        bar.setBackground(new Color(54, 72, 23));
+        bar.setBorder(BorderFactory.createMatteBorder(0, 0, 4, 0, new Color(157, 190, 73)));
+        bar.setPreferredSize(new Dimension(0, 42));
+
+        JLabel brand = new JLabel("  ASCEND  /  CHRONICLES OF KNOWLEDGE");
+        brand.setForeground(new Color(238, 244, 208));
+        brand.setFont(FontManager.bold(17f));
+        bar.add(brand, BorderLayout.CENTER);
+
+        JButton close = new JButton("X");
+        close.setFont(FontManager.bold(19f));
+        close.setForeground(new Color(238, 244, 208));
+        close.setBackground(new Color(54, 72, 23));
+        close.setBorder(BorderFactory.createEmptyBorder(0, 16, 0, 16));
+        close.setFocusPainted(false);
+        close.setOpaque(true);
+        close.setToolTipText("Close window");
+        close.addActionListener(event -> dialog.dispose());
+        bar.add(close, BorderLayout.EAST);
+
+        MouseAdapter drag = new MouseAdapter() {
+            private Point offset;
+
+            @Override
+            public void mousePressed(MouseEvent event) {
+                Point screen = event.getLocationOnScreen();
+                Point location = dialog.getLocation();
+                offset = new Point(screen.x - location.x, screen.y - location.y);
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent event) {
+                if (offset == null) return;
+                Point screen = event.getLocationOnScreen();
+                dialog.setLocation(screen.x - offset.x, screen.y - offset.y);
+            }
+        };
+        bar.addMouseListener(drag);
+        bar.addMouseMotionListener(drag);
+        brand.addMouseListener(drag);
+        brand.addMouseMotionListener(drag);
+        return bar;
     }
 
     private void loadAudio() {
