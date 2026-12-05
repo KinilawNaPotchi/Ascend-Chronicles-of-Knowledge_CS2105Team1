@@ -28,7 +28,7 @@ public final class MenuArtwork {
 
     private MenuArtwork() {}
 
-    private static BufferedImage load(String path) {
+    public static BufferedImage load(String path) {
         URL resource = MenuArtwork.class.getResource(
                 "/assets/" + path
         );
