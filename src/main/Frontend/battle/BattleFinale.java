@@ -25,7 +25,7 @@ final class BattleFinale {
         this.dialogue = List.copyOf(dialogue);
         this.started = started;
         lineEnds = new long[dialogue.size()];
-        long end = shard == null ? 0 : shard.revealTime();
+        long end = shard == null ? 0 : shard.dialogueStart();
         for (int i = 0; i < lineEnds.length; i++) {
             long readingTime = TimeUnit.MILLISECONDS.toNanos(950L + dialogue.get(i).caption().length() * 55L);
             end += shard == null ? LINE_TIME : Math.max(LINE_TIME, readingTime);
@@ -42,7 +42,7 @@ final class BattleFinale {
 
     Line dialogueAt(long now) {
         long elapsed = now - started;
-        if (shard != null && elapsed < shard.revealTime()) return null;
+        if (shard != null && elapsed < shard.dialogueStart()) return null;
         for (int i = 0; i < lineEnds.length; i++) {
             if (elapsed < lineEnds[i]) return dialogue.get(i);
         }
@@ -50,7 +50,8 @@ final class BattleFinale {
     }
 
     boolean finished(long now) {
-        return now - started >= (lineEnds.length == 0 ? LINE_TIME : lineEnds[lineEnds.length - 1]);
+        if (lineEnds.length > 0) return now - started >= lineEnds[lineEnds.length - 1];
+        return now - started >= (shard == null ? LINE_TIME : shard.dialogueStart() + LINE_TIME);
     }
 
     void paint(Graphics graphics, int width, int height, long now, BufferedImage hero) {

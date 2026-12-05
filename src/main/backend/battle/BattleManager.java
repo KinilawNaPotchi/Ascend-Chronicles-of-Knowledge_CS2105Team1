@@ -87,7 +87,7 @@ public class BattleManager {
             for (String dialogue : resourceManager.getEndDialogue(category, bossName, characterName, playerWon)) {
                 view.showDialogue(dialogue);
             }
-            if (victory != null && victory.shardAwarded()) view.showShard(victory.level());
+            if (victory != null && victory.shardAwarded()) view.showShard(victory.level(), victory.collectedShards());
             view.showMatchSummary(summary);
             return;
         }
@@ -218,7 +218,7 @@ public class BattleManager {
         void showDialogue(String dialogue);
         void showStatus(Status status);
         void showBattleEnd(String bossName, boolean playerWon);
-        void showShard(int newLevel);
+        void showShard(int newLevel, int collected);
         void showPreview(String question);
         void showAnswerPrompt(List<String> choices);
         void showSkillPrompt();

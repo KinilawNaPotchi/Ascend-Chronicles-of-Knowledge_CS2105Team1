@@ -1,0 +1,936 @@
+diff --git a/src/main/backend/battle/BattleCombat.java b/src/main/backend/battle/BattleCombat.java
+new file mode 100644
+index 0000000..f486074
+--- /dev/null
++++ b/src/main/backend/battle/BattleCombat.java
+@@ -0,0 +1,147 @@
++package backend.battle;
++
++import backend.model.Category;
++import backend.battle.BattleManager.BattleView;
++import backend.battle.BattleManager.Effect;
++import backend.battle.BattleManager.Skill;
++import backend.battle.BattleManager.Status;
++import java.util.Random;
++import static java.util.concurrent.TimeUnit.SECONDS;
++
++/** HP, meters and effects for one battle. All time amounts are in nanoseconds. */
++final class BattleCombat {
++    private static final long TICK_INTERVAL = SECONDS.toNanos(3);
++    private final BattleHealth health;
++    private final Random random;
++    private final BattleView view;
++    private int skill;
++    private int misses;
++    private int special;
++    private int burnTicksLeft;
++    private long timeToTick = TICK_INTERVAL;
++    private int corruptionTurns;
++    private boolean crossedHalfHP;
++    private boolean corruptionQueued;
++
++    BattleCombat(BattleHealth health, Random random, BattleView view) {
++        this.health = health;
++        this.random = random;
++        this.view = view;
++        if (health.isFinalBoss(Category.PROGRAMMING)) {
++            startCorruption();
++        }
++    }
++
++    Status status(String characterName) {
++        boolean hasSpecial = health.isFinalBoss(Category.MATHEMATICS) || health.isFinalBoss(Category.SCIENCE);
++        return new Status(characterName, health.getMainCharacterHP(), health.getBossName(),
++                health.getBossHP(), skill, misses, hasSpecial, special, burnTicksLeft, corruptionTurns);
++    }
++
++    int dealAnswerDamage(boolean correct, long elapsed) {
++        if (!correct) return health.damageMainCharacter(10);
++        int damage;
++        if (elapsed <= SECONDS.toNanos(10)) {
++            damage = 10;
++        } else if (elapsed <= SECONDS.toNanos(30)) {
++            damage = random.nextInt(7, 10);
++        } else if (elapsed <= SECONDS.toNanos(60)) {
++            damage = random.nextInt(4, 7);
++        } else {
++            damage = 3;
++        }
++        return damageBoss(damage);
++    }
++
++    private int damageBoss(int amount) {
++        int before = health.getBossHP();
++        int lost = health.damageBoss(corruptionTurns > 0 ? 3 : amount);
++        if (health.isFinalBoss(Category.PROGRAMMING) && !crossedHalfHP && before > 50 && health.getBossHP() <= 50) {
++            crossedHalfHP = true;
++            corruptionQueued = true;
++        }
++        return lost;
++    }
++
++    void updateMeters(boolean correct) {
++        if (correct) {
++            misses = 0;
++            skill = Math.min(3, skill + 1);
++            return;
++        }
++        if (!skillReady()) skill = 0;
++        misses++;
++        if (health.isFinalBoss(Category.MATHEMATICS) || health.isFinalBoss(Category.SCIENCE)) {
++            special = Math.min(5, special + 1);
++        }
++        if (health.isBattleOver()) return;
++        if (misses == 2) {
++            misses = 0;
++            view.showEffect(Effect.PASSIVE_HEAL, health.healBoss(5));
++        }
++        if (special == 5 && health.isFinalBoss(Category.MATHEMATICS)) {
++            special = 0;
++            view.showEffect(Effect.PROOF_BY_RECOVERY, health.healBoss(random.nextInt(10, 16)));
++        } else if (special == 5 && burnTicksLeft == 0) {
++            startBurn();
++        }
++    }
++
++    boolean skillReady() {
++        return skill == 3;
++    }
++
++    void useSkill(Skill choice) {
++        if (choice == Skill.SKIP) return;
++        skill = 0;
++        int amount = random.nextInt(10, 16);
++        if (choice == Skill.HEAL) {
++            view.showEffect(Effect.MC_HEAL, health.healMainCharacter(amount));
++        } else {
++            view.showEffect(Effect.MC_DAMAGE, damageBoss(amount));
++        }
++    }
++
++    void finishTurn() {
++        if (corruptionTurns > 0) {
++            corruptionTurns--;
++            if (corruptionTurns == 0) {
++                view.showEffect(Effect.CORRUPTION_ENDED, 0);
++            }
++        }
++        if (corruptionQueued && corruptionTurns == 0 && !health.isBattleOver()) {
++            corruptionQueued = false;
++            startCorruption();
++        }
++    }
++
++    private void startCorruption() {
++        corruptionTurns = 3;
++        view.showEffect(Effect.CORRUPTION_STARTED, corruptionTurns);
++    }
++
++    private void startBurn() {
++        special = 0;
++        burnTicksLeft = 20;
++        timeToTick = TICK_INTERVAL;
++        view.showEffect(Effect.BURN_STARTED, 0);
++    }
++
++    long nanosUntilTick() {
++        return burnTicksLeft == 0 ? Long.MAX_VALUE : timeToTick;
++    }
++
++    void advanceBurn(long elapsed) {
++        // A delayed UI update can cover several ticks, even the start of a queued burn.
++        while (burnTicksLeft > 0 && elapsed >= timeToTick) {
++            elapsed -= timeToTick;
++            timeToTick = TICK_INTERVAL;
++            burnTicksLeft--;
++            view.showEffect(Effect.BURN_DAMAGE, health.damageMainCharacter(1));
++            if (burnTicksLeft == 0) view.showEffect(Effect.BURN_ENDED, 0);
++            if (health.isBattleOver()) return;
++            if (burnTicksLeft == 0 && special == 5) startBurn();
++        }
++        if (burnTicksLeft > 0) timeToTick -= elapsed;
++    }
++}
+diff --git a/src/main/backend/battle/BattleHealth.java b/src/main/backend/battle/BattleHealth.java
+index dff266e..cdc05cd 100644
+--- a/src/main/backend/battle/BattleHealth.java
++++ b/src/main/backend/battle/BattleHealth.java
+@@ -6,7 +6,6 @@ import backend.model.Category;
+ import backend.model.MainCharacter;
+ 
+ public class BattleHealth {
+-    private static final int DAMAGE_PER_ANSWER = 5;
+     private final MainCharacter mainCharacter;
+     private final Boss boss;
+ 
+@@ -15,12 +14,24 @@ public class BattleHealth {
+         boss = new BossManager().getBoss(category, bossNumber);
+     }
+ 
+-    public void damageBoss() {
+-        boss.takeDamage(DAMAGE_PER_ANSWER);
++    public int damageBoss(int amount) {
++        return boss.takeDamage(amount);
+     }
+ 
+-    public void damageMainCharacter() {
+-        mainCharacter.takeDamage(DAMAGE_PER_ANSWER);
++    public int damageMainCharacter(int amount) {
++        return mainCharacter.takeDamage(amount);
++    }
++
++    public int healBoss(int amount) {
++        return boss.heal(amount);
++    }
++
++    public int healMainCharacter(int amount) {
++        return mainCharacter.heal(amount);
++    }
++
++    public boolean isFinalBoss(Category category) {
++        return boss.isFinalBoss() && boss.getCategory() == category;
+     }
+ 
+     public int getMainCharacterHP() {
+diff --git a/src/main/backend/battle/BattleManager.java b/src/main/backend/battle/BattleManager.java
+index c166124..84cb07a 100644
+--- a/src/main/backend/battle/BattleManager.java
++++ b/src/main/backend/battle/BattleManager.java
+@@ -4,49 +4,145 @@ import backend.model.Category;
+ 
+ import java.util.ArrayList;
+ import java.util.List;
++import java.util.Random;
++import java.util.function.LongSupplier;
++import static java.util.concurrent.TimeUnit.SECONDS;
+ 
++/**
++ * Start a battle, submit answers and skill choices, and call updateTime at each timer deadline
++ * (or on a UI animation pulse). All commands and view callbacks run on the caller's event thread.
++ */
+ public class BattleManager {
+     private final BattleResourceManager resourceManager;
+     private final List<Integer> shownQuestionIds = new ArrayList<>();
++    private final LongSupplier clock;
++    private final Random random;
++    private BattleView view;
++    private Category category;
++    private int bossNumber;
++    private String characterName;
++    private BattleHealth health;
++    private BattleCombat combat;
++    private BattleQuestion question;
++    private Phase phase = Phase.FINISHED;
++    private long phaseStarted;
++    private long lastBurnUpdate;
+ 
+     public BattleManager(BattleResourceManager resourceManager) {
++        this(resourceManager, System::nanoTime, new Random());
++    }
++
++    BattleManager(BattleResourceManager resourceManager, LongSupplier clock, Random random) {
+         this.resourceManager = resourceManager;
++        this.clock = clock;
++        this.random = random;
+     }
+ 
+-    public void playBattle(Category category, int bossNumber, BattleView view) {
++    /** Call battle commands and updateTime on one UI/event thread. */
++    public void startBattle(Category category, int bossNumber, BattleView view) {
++        this.category = category;
++        this.bossNumber = bossNumber;
++        this.view = view;
+         shownQuestionIds.clear();
+-        String characterName = resourceManager.getCharacterName();
+-        BattleHealth health = new BattleHealth(characterName, category, bossNumber);
++        characterName = resourceManager.getCharacterName();
++        health = new BattleHealth(characterName, category, bossNumber);
+         view.showDialogue(resourceManager.getBossBeforeDialog(category, bossNumber));
+         view.showDialogue(resourceManager.getMcBeforeDialog(category, bossNumber, characterName));
++        combat = new BattleCombat(health, random, view);
++        showStatusAndNextQuestion();
++    }
+ 
+-        while (true) {
+-            view.showHealth(characterName, health.getMainCharacterHP(), health.getBossName(), health.getBossHP());
+-            if (health.isBattleOver()) {
+-                view.showBattleEnd(health.getBossName(), health.isBossDefeated());
+-                return;
+-            }
+-            BattleQuestion question = questionSearch(category, bossNumber);
+-            view.showQuestion(question);
+-
+-            AnswerResult result;
+-            do {
+-                String response = view.readAnswer(question);
+-                if (response == null || response.trim().isEmpty()) {
+-                    return;
+-                }
+-                result = checkAnswer(question, response.trim());
+-                view.showAnswerResult(result, question);
+-            } while (result == AnswerResult.INVALID_CHOICE);
+-
+-            if (result == AnswerResult.CORRECT) {
+-                health.damageBoss();
+-            } else {
+-                health.damageMainCharacter();
+-            }
++    private void showStatusAndNextQuestion() {
++        view.showStatus(combat.status(characterName));
++        if (health.isBattleOver()) {
++            phase = Phase.FINISHED;
++            view.showBattleEnd(health.getBossName(), health.isBossDefeated());
++            return;
++        }
++        question = questionSearch(category, bossNumber);
++        phase = Phase.PREVIEW;
++        view.showPreview(question.question());
++        phaseStarted = clock.getAsLong();
++    }
++
++    public Phase getPhase() {
++        return phase;
++    }
++
++    /** How long the UI can wait for input before the next preview or burn event. */
++    public long nanosUntilUpdate() {
++        long now = clock.getAsLong();
++        if (phase == Phase.PREVIEW) return Math.max(0, SECONDS.toNanos(10) - (now - phaseStarted));
++        if (phase == Phase.ANSWER && combat.nanosUntilTick() != Long.MAX_VALUE) {
++            return Math.max(0, combat.nanosUntilTick() - (now - lastBurnUpdate));
++        }
++        return Long.MAX_VALUE;
++    }
++
++    public void updateTime() {
++        long now = clock.getAsLong();
++        if (phase == Phase.PREVIEW && now - phaseStarted >= SECONDS.toNanos(10)) {
++            view.showAnswerPrompt(question.choices());
++            phaseStarted = clock.getAsLong();
++            lastBurnUpdate = phaseStarted;
++            phase = Phase.ANSWER;
++        } else if (phase == Phase.ANSWER) {
++            advanceBurn(now);
++        }
++    }
++
++    private void advanceBurn(long now) {
++        if (now - lastBurnUpdate < 0) return;
++        combat.advanceBurn(now - lastBurnUpdate);
++        lastBurnUpdate = now;
++        if (health.isBattleOver()) showStatusAndNextQuestion();
++    }
++
++    public void submitAnswer(String response) {
++        submitAnswer(response, clock.getAsLong());
++    }
++
++    /** For queued input, use its arrival time from the same monotonic clock. */
++    public void submitAnswer(String response, long enteredAt) {
++        if (phase != Phase.ANSWER || enteredAt - phaseStarted < 0) return;
++        advanceBurn(enteredAt);
++        if (phase == Phase.FINISHED) return;
++        if (response == null || response.trim().isEmpty()) {
++            leaveBattle();
++            return;
++        }
++        AnswerResult result = checkAnswer(question, response.trim());
++        if (result == AnswerResult.INVALID_CHOICE) {
++            view.showAnswerResult(result, question, 0);
++            return;
++        }
++        boolean correct = result == AnswerResult.CORRECT;
++        int damage = combat.dealAnswerDamage(correct, enteredAt - phaseStarted);
++        view.showAnswerResult(result, question, damage);
++        combat.updateMeters(correct);
++        if (correct && combat.skillReady() && !health.isBattleOver()) {
++            phase = Phase.SKILL;
++            view.showSkillPrompt();
++        } else {
++            finishTurn();
+         }
+     }
+ 
++    public void chooseSkill(Skill choice) {
++        if (phase != Phase.SKILL) return;
++        combat.useSkill(choice);
++        finishTurn();
++    }
++
++    private void finishTurn() {
++        combat.finishTurn();
++        showStatusAndNextQuestion();
++    }
++
++    public void leaveBattle() {
++        phase = Phase.FINISHED;
++    }
++
+     private AnswerResult checkAnswer(BattleQuestion question, String response) {
+         String answer = response;
+         if (!question.choices().isEmpty()) {
+@@ -70,13 +166,25 @@ public class BattleManager {
+     public record BattleQuestion(int id, String question, String answer, List<String> choices) {}
+ 
+     public enum AnswerResult { CORRECT, INCORRECT, INVALID_CHOICE }
++    public enum Phase { PREVIEW, ANSWER, SKILL, FINISHED }
++    public enum Skill { HEAL, DAMAGE, SKIP }
++    public enum Effect {
++        PASSIVE_HEAL, PROOF_BY_RECOVERY, MC_HEAL, MC_DAMAGE,
++        BURN_STARTED, BURN_DAMAGE, BURN_ENDED, CORRUPTION_STARTED, CORRUPTION_ENDED
++    }
++
++    public record Status(String characterName, int characterHP, String bossName, int bossHP,
++                         int skill, int misses, boolean hasSpecialMeter, int special,
++                         int burnTicksLeft, int corruptionTurns) {}
+ 
+     public interface BattleView {
+         void showDialogue(String dialogue);
+-        void showHealth(String characterName, int characterHP, String bossName, int bossHP);
++        void showStatus(Status status);
+         void showBattleEnd(String bossName, boolean playerWon);
+-        void showQuestion(BattleQuestion question);
+-        String readAnswer(BattleQuestion question);
+-        void showAnswerResult(AnswerResult result, BattleQuestion question);
++        void showPreview(String question);
++        void showAnswerPrompt(List<String> choices);
++        void showSkillPrompt();
++        void showAnswerResult(AnswerResult result, BattleQuestion question, int damage);
++        void showEffect(Effect effect, int amount);
+     }
+ }
+diff --git a/src/main/backend/model/BossManager.java b/src/main/backend/model/BossManager.java
+index 6b91ea7..c3955b2 100644
+--- a/src/main/backend/model/BossManager.java
++++ b/src/main/backend/model/BossManager.java
+@@ -25,7 +25,7 @@ public class BossManager {
+                 "CatalyX", 100, Category.SCIENCE, false
+         );
+         Boss science3 = new Boss(
+-                "GENEXIS", 100, Category.SCIENCE, false
++                "GENEXIS", 100, Category.SCIENCE, true
+         );
+         Boss programming1 = new Boss(
+                 "RepetiAI", 100, Category.PROGRAMMING, false
+@@ -34,7 +34,7 @@ public class BossManager {
+                 "HaluGen", 100, Category.PROGRAMMING, false
+         );
+         Boss programming3 = new Boss(
+-                "ChatWise", 100, Category.PROGRAMMING, false
++                "ChatWise", 100, Category.PROGRAMMING, true
+         );
+ 
+         bosses.add(math1);
+diff --git a/src/main/backend/model/Character.java b/src/main/backend/model/Character.java
+index 9a76a4e..98b5be1 100644
+--- a/src/main/backend/model/Character.java
++++ b/src/main/backend/model/Character.java
+@@ -9,7 +9,7 @@ public class Character {
+     public Character(String name, int currentHP){
+         this.name = name;
+         this.maxHP = 100;
+-        this.currentHP = currentHP;
++        this.currentHP = Math.max(0, Math.min(maxHP, currentHP));
+     }
+ 
+     public String getName(){
+@@ -28,14 +28,15 @@ public class Character {
+         return currentHP > 0;
+     }
+ 
+-    public void takeDamage(int damage){
+-
+-        currentHP -= damage;
+-
+-        if (currentHP < 0) {
+-            currentHP = 0;
+-        }
+-
++    public int takeDamage(int damage) {
++        int lost = Math.min(currentHP, Math.max(0, damage));
++        currentHP -= lost;
++        return lost;
++    }
+ 
++    public int heal(int amount) {
++        int recovered = Math.min(maxHP - currentHP, Math.max(0, amount));
++        currentHP += recovered;
++        return recovered;
+     }
+ }
+diff --git a/src/main/terminalGame/TerminalGame.java b/src/main/terminalGame/TerminalGame.java
+index e78cce6..5596728 100644
+--- a/src/main/terminalGame/TerminalGame.java
++++ b/src/main/terminalGame/TerminalGame.java
+@@ -3,9 +3,19 @@ package terminalGame;
+ import java.io.IOException;
+ import java.util.List;
+ import java.util.Scanner;
++import java.util.concurrent.ExecutionException;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++import java.util.concurrent.Future;
++import java.util.concurrent.TimeUnit;
++import java.util.concurrent.TimeoutException;
+ import backend.battle.BattleManager;
+ import backend.battle.BattleManager.AnswerResult;
+ import backend.battle.BattleManager.BattleQuestion;
++import backend.battle.BattleManager.Effect;
++import backend.battle.BattleManager.Phase;
++import backend.battle.BattleManager.Skill;
++import backend.battle.BattleManager.Status;
+ import backend.battle.BattleResourceManager;
+ import backend.model.Boss;
+ import backend.model.BossManager;
+@@ -14,6 +24,42 @@ import backend.model.Category;
+ public class TerminalGame implements BattleManager.BattleView {
+ 
+     public static Scanner input = new Scanner(System.in);
++    // One reader owns the keyboard, even if a burn ends a battle during a pending read.
++    private static final ExecutorService keyboard = Executors.newSingleThreadExecutor(task -> {
++        Thread reader = new Thread(task, "terminal-keyboard");
++        reader.setDaemon(true);
++        return reader;
++    });
++    private record Line(String text, long enteredAt) {}
++    private static Future<Line> pendingLine;
++
++    private static Line readWithin(long nanos) throws InterruptedException, TimeoutException {
++        if (pendingLine == null) {
++            pendingLine = keyboard.submit(() -> new Line(input.hasNextLine() ? input.nextLine() : null,
++                    System.nanoTime()));
++        }
++        try {
++            Line line = pendingLine.get(nanos, TimeUnit.NANOSECONDS);
++            pendingLine = null;
++            return line;
++        } catch (ExecutionException e) {
++            pendingLine = null;
++            throw new IllegalStateException("Could not read terminal input", e.getCause());
++        }
++    }
++
++    private static String readMenuLine() {
++        try {
++            Line line = readWithin(Long.MAX_VALUE);
++            if (line.text() == null) throw new java.util.NoSuchElementException("End of input");
++            return line.text();
++        } catch (InterruptedException e) {
++            Thread.currentThread().interrupt();
++            throw new IllegalStateException("Menu input interrupted", e);
++        } catch (TimeoutException e) {
++            throw new IllegalStateException(e);
++        }
++    }
+ 
+     private static final BattleResourceManager resourceManager = new BattleResourceManager();
+ 
+@@ -33,7 +79,7 @@ public class TerminalGame implements BattleManager.BattleView {
+         while (true) {
+             System.out.println("You already have saved progress!!");
+             System.out.print("[1] CONTINUE [2] NEW GAME: ");
+-            switch (input.nextLine().trim()) {
++            switch (readMenuLine().trim()) {
+                 case "1" -> {
+                     return;
+                 }
+@@ -49,12 +95,11 @@ public class TerminalGame implements BattleManager.BattleView {
+     private static void createAccount(boolean replaceExistingSave) {
+         System.out.println("---CREATE ACCOUNT---");
+         System.out.print("name: ");
+-        String username = input.nextLine();
++        String username = readMenuLine();
+         System.out.print("age: ");
+-        int age = input.nextInt();
+-        input.nextLine();
++        int age = Integer.parseInt(readMenuLine().trim());
+         System.out.print("character name: ");
+-        String characterName = input.nextLine();
++        String characterName = readMenuLine();
+ 
+         try {
+             PlayerAccount.createAccount(username, age, characterName, replaceExistingSave);
+@@ -71,7 +116,7 @@ public class TerminalGame implements BattleManager.BattleView {
+         System.out.println("[2] PROGRAMMING");
+         System.out.println("[3] SCIENCE");
+         System.out.print("choice: ");
+-        char choice = input.nextLine().charAt(0);
++        char choice = readMenuLine().charAt(0);
+ 
+         switch (choice) {
+             case '1' -> bossChoice(Category.MATHEMATICS);
+@@ -90,7 +135,7 @@ public class TerminalGame implements BattleManager.BattleView {
+         System.out.println("[3] PROFILE");
+         System.out.println("[4] ABOUT US");
+         System.out.print("choose: ");
+-        char choice = input.nextLine().charAt(0);
++        char choice = readMenuLine().charAt(0);
+         switch (choice){
+             case '1':
+                 play();
+@@ -113,28 +158,63 @@ public class TerminalGame implements BattleManager.BattleView {
+             System.out.printf("[%d] %s%n", index + 1, bosses.get(index).getName());
+         }
+         System.out.print("choice: ");
+-        char choice = input.nextLine().charAt(0);
++        char choice = readMenuLine().charAt(0);
+ 
+ 
+         switch (choice) {
+             case '1', '2', '3' -> {
+                 int bossNumber = choice - '0';
+                 BattleManager battle = new BattleManager(resourceManager);
+-                battle.playBattle(category, bossNumber, new TerminalGame());
++                battle.startBattle(category, bossNumber, new TerminalGame());
++                runBattle(battle);
+             }
+             default ->
+                 System.out.println("Wrong input");
+         }
+     }
+ 
++    private static void runBattle(BattleManager battle) {
++        try {
++            while (battle.getPhase() != Phase.FINISHED) {
++                Phase phase = battle.getPhase();
++                try {
++                    Line line = readWithin(battle.nanosUntilUpdate());
++                    if (line.text() == null) break;
++                    if (phase == Phase.ANSWER) {
++                        battle.submitAnswer(line.text(), line.enteredAt());
++                    } else if (phase == Phase.SKILL) {
++                        switch (line.text().trim()) {
++                            case "" -> battle.chooseSkill(Skill.SKIP);
++                            case "1" -> battle.chooseSkill(Skill.HEAL);
++                            case "2" -> battle.chooseSkill(Skill.DAMAGE);
++                            default -> System.out.println("Choose 1, 2, or press Enter to skip.");
++                        }
++                    }
++                } catch (TimeoutException timerDue) {
++                    // The next update reveals choices or applies a burn tick.
++                }
++                battle.updateTime();
++            }
++        } catch (InterruptedException e) {
++            Thread.currentThread().interrupt();
++        } finally {
++            battle.leaveBattle();
++        }
++    }
++
+     @Override
+     public void showDialogue(String dialogue) {
+         System.out.println(dialogue);
+     }
+ 
+     @Override
+-    public void showHealth(String characterName, int characterHP, String bossName, int bossHP) {
+-        System.out.printf("%s: %d HP | %s: %d HP%n", characterName, characterHP, bossName, bossHP);
++    public void showStatus(Status status) {
++        System.out.printf("%s: %d HP | %s: %d HP%n", status.characterName(), status.characterHP(),
++                status.bossName(), status.bossHP());
++        System.out.printf("Skill: %d/3 | Consecutive misses: %d/2", status.skill(), status.misses());
++        if (status.hasSpecialMeter()) System.out.printf(" | Special: %d/5", status.special());
++        if (status.corruptionTurns() > 0) System.out.printf(" | Runtime Corruption: %d turns left", status.corruptionTurns());
++        System.out.println();
+     }
+ 
+     @Override
+@@ -143,30 +223,48 @@ public class TerminalGame implements BattleManager.BattleView {
+     }
+ 
+     @Override
+-    public void showQuestion(BattleQuestion question) {
++    public void showPreview(String question) {
+         System.out.println();
+-        System.out.println(question.question());
+-        List<String> choices = question.choices();
++        System.out.println("Your turn. Preview the question for 10 seconds.");
++        System.out.println(question);
++    }
++
++    @Override
++    public void showAnswerPrompt(List<String> choices) {
+         for (int index = 0; index < choices.size(); index++) {
+             System.out.printf("%c) %s%n", 'a' + index, choices.get(index));
+         }
++        System.out.println(choices.isEmpty() ? "Your turn to answer. Type your answer, or press Enter to leave."
++                : "Your turn to answer. Choose a, b, or c, or press Enter to leave.");
+     }
+ 
+     @Override
+-    public String readAnswer(BattleQuestion question) {
+-        System.out.print(question.choices().isEmpty()
+-                ? "Enter your answer (leave blank to end the battle): "
+-                : "Choose a, b, or c (leave blank to end the battle): ");
+-        return input.hasNextLine() ? input.nextLine() : null;
++    public void showSkillPrompt() {
++        System.out.println("Skill ready!\n[1] Heal\n[2] Damage\nPress Enter to skip.");
+     }
+ 
+     @Override
+-    public void showAnswerResult(AnswerResult result, BattleQuestion question) {
++    public void showAnswerResult(AnswerResult result, BattleQuestion question, int damage) {
+         switch (result) {
+-            case CORRECT -> System.out.println("Correct!");
+-            case INCORRECT -> System.out.println("The correct answer is " + question.answer());
++            case CORRECT -> System.out.printf("Correct! You dealt %d damage.%n", damage);
++            case INCORRECT -> System.out.printf("Incorrect. The answer is %s. The boss dealt %d damage.%n", question.answer(), damage);
+             case INVALID_CHOICE -> System.out.println("Enter a, b, or c.");
+         }
+     }
+ 
++    @Override
++    public void showEffect(Effect effect, int amount) {
++        switch (effect) {
++            case PASSIVE_HEAL -> System.out.printf("Boss passive activated. The boss recovered %d HP.%n", amount);
++            case PROOF_BY_RECOVERY -> System.out.printf("Proof by Recovery activated. The boss recovered %d HP.%n", amount);
++            case MC_HEAL -> System.out.printf("Heal activated. You recovered %d HP.%n", amount);
++            case MC_DAMAGE -> System.out.printf("Damage skill activated. You dealt %d damage.%n", amount);
++            case BURN_STARTED -> System.out.println("Thermal Burn activated for 60 seconds of answer time.");
++            case BURN_DAMAGE -> System.out.printf("Thermal Burn dealt %d damage to you.%n", amount);
++            case BURN_ENDED -> System.out.println("Thermal Burn expired.");
++            case CORRUPTION_STARTED -> System.out.printf("Runtime Corruption activated for %d turns.%n", amount);
++            case CORRUPTION_ENDED -> System.out.println("Runtime Corruption expired.");
++        }
++    }
++
+ }
+diff --git a/src/test/java/backend/battle/BattleMechanicsCheck.java b/src/test/java/backend/battle/BattleMechanicsCheck.java
+new file mode 100644
+index 0000000..065b8b0
+--- /dev/null
++++ b/src/test/java/backend/battle/BattleMechanicsCheck.java
+@@ -0,0 +1,232 @@
++package backend.battle;
++
++import backend.battle.BattleManager.*;
++import backend.model.Category;
++import terminalGame.TerminalGame;
++
++import java.io.ByteArrayOutputStream;
++import java.io.PrintStream;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Random;
++import static java.util.concurrent.TimeUnit.SECONDS;
++
++/** Standalone Java 17 checks. Run main from the project root with Gson on the classpath. */
++public class BattleMechanicsCheck extends TerminalGame {
++    // Use the real terminal renderer and math question 1101 (choice b is correct).
++    private final BattleResourceManager bank = new BattleResourceManager() {
++        @Override String getCharacterName() { return "Tester"; }
++        @Override public int getQuestionID(Category category, int number, List<Integer> shown) { return 1101; }
++    };
++    private long now;
++    private final BattleManager battle = new BattleManager(bank, () -> now, new Random(42));
++    private Status status;
++    private int damage;
++    private final List<Effect> effects = new ArrayList<>();
++    private final List<Integer> amounts = new ArrayList<>();
++
++    @Override public void showStatus(Status value) {
++        status = value;
++        super.showStatus(value);
++    }
++
++    @Override public void showEffect(Effect effect, int amount) {
++        effects.add(effect);
++        amounts.add(amount);
++        super.showEffect(effect, amount);
++    }
++
++    @Override public void showAnswerResult(AnswerResult result, BattleQuestion question, int amount) {
++        damage = amount;
++        super.showAnswerResult(result, question, amount);
++    }
++
++    private void start(Category category, int number) {
++        effects.clear();
++        amounts.clear();
++        battle.startBattle(category, number, this);
++        check(status.bossHP() == 100 && status.characterHP() == 100 && status.skill() == 0, "fresh battle");
++    }
++
++    private void openAnswer() {
++        check(battle.getPhase() == Phase.PREVIEW, "preview");
++        now += SECONDS.toNanos(10);
++        battle.updateTime();
++        check(battle.getPhase() == Phase.ANSWER, "answer phase");
++    }
++
++    private void answer(boolean correct, long elapsedNanos) {
++        openAnswer();
++        now += elapsedNanos;
++        battle.submitAnswer(correct ? "b" : "a");
++    }
++
++    private void timing() {
++        long second = SECONDS.toNanos(1);
++        long[] times = {0, 10*second, 10*second+1, 30*second, 30*second+1, 60*second, 60*second+1};
++        int[] min = {10,10,7,7,4,4,3};
++        int[] max = {10,10,9,9,6,6,3};
++        for (int i = 0; i < times.length; i++) {
++            start(Category.MATHEMATICS, 1);
++            now += 10*second - 1;
++            battle.updateTime();
++            battle.submitAnswer("b");
++            check(battle.getPhase() == Phase.PREVIEW, "early answer");
++            now++;
++            battle.updateTime();
++            battle.submitAnswer("invalid");
++            now += times[i];
++            battle.submitAnswer("b");
++            check(damage >= min[i] && damage <= max[i] && status.bossHP() == 100 - damage, "damage boundary " + times[i]);
++        }
++    }
++
++    private void skillsAndMath() {
++        start(Category.MATHEMATICS, 3);
++        answer(false, 0);
++        answer(true, 0);
++        for (int i = 0; i < 4; i++) answer(false, 0);
++        check(status.characterHP() == 50 && status.misses() == 0 && status.special() == 0, "independent meters");
++        check(effects.equals(List.of(Effect.PASSIVE_HEAL, Effect.PASSIVE_HEAL, Effect.PROOF_BY_RECOVERY)), "simultaneous heals");
++        check(amounts.equals(List.of(5, 5, 0)), "actual recovery at cap");
++        for (int i = 0; i < 3; i++) answer(true, 0);
++        battle.chooseSkill(Skill.SKIP);
++        answer(false, 0);
++        check(status.skill() == 3 && battle.getPhase() == Phase.PREVIEW, "full meter survives mistake");
++        answer(true, 0);
++        battle.chooseSkill(Skill.HEAL);
++        check(status.skill() == 0 && status.characterHP() >= 50 && status.characterHP() <= 55, "heal range");
++
++        start(Category.SCIENCE, 1);
++        for (int i = 0; i < 3; i++) answer(true, 0);
++        battle.chooseSkill(Skill.HEAL);
++        check(amounts.equals(List.of(0)) && status.characterHP() == 100, "full HP heal");
++        answer(true, 0);
++        answer(false, 0);
++        check(status.skill() == 0, "incomplete streak resets");
++
++        start(Category.MATHEMATICS, 3);
++        for (int i = 0; i < 5; i++) {
++            answer(true, 0);
++            answer(false, 0);
++        }
++        check(effects.equals(List.of(Effect.PROOF_BY_RECOVERY)), "correct answers preserve the special meter");
++        check(amounts.get(0) >= 10 && amounts.get(0) <= 15 && status.bossHP() == 50 + amounts.get(0),
++                "uncapped Proof by Recovery");
++
++        BattleHealth health = new BattleHealth("Tester", Category.MATHEMATICS, 1);
++        health.damageBoss(2);
++        health.damageMainCharacter(3);
++        check(health.healBoss(15) == 2 && health.healMainCharacter(15) == 3, "partial recovery at HP cap");
++        check(health.getBossHP() == 100 && health.getMainCharacterHP() == 100, "HP cap");
++        check(health.damageBoss(110) == 100 && health.getBossHP() == 0, "lethal damage clamps to zero");
++    }
++
++    private void burn() {
++        start(Category.SCIENCE, 3);
++        for (int i = 0; i < 5; i++) answer(false, 0);
++        check(status.burnTicksLeft() == 20, "burn starts");
++        answer(true, SECONDS.toNanos(2));
++        now += SECONDS.toNanos(100); // A delayed UI update is still in preview.
++        battle.updateTime();
++        check(battle.nanosUntilUpdate() == SECONDS.toNanos(1), "partial tick carried past preview");
++        now += SECONDS.toNanos(1);
++        battle.updateTime();
++        battle.submitAnswer("b");
++        answer(true, 0);
++        now += SECONDS.toNanos(100);
++        battle.updateTime();
++        check(battle.getPhase() == Phase.SKILL, "skill selection pauses burn");
++        battle.chooseSkill(Skill.SKIP);
++        check(status.characterHP() == 49 && status.burnTicksLeft() == 19, "exactly one burn tick");
++        openAnswer();
++        now += SECONDS.toNanos(57);
++        battle.updateTime();
++        battle.submitAnswer("b");
++        battle.chooseSkill(Skill.SKIP);
++        check(status.burnTicksLeft() == 0 && status.characterHP() == 30 && effects.contains(Effect.BURN_ENDED), "20 ticks and expiry");
++
++        start(Category.SCIENCE, 3);
++        for (int i = 0; i < 4; i++) answer(false, 0);
++        // Rebuild enough HP to survive ten mistakes and a complete burn.
++        for (int i = 0; i < 9; i++) {
++            answer(true, SECONDS.toNanos(61));
++            if (battle.getPhase() == Phase.SKILL) battle.chooseSkill(Skill.HEAL);
++        }
++        for (int i = 0; i < 6; i++) answer(false, 0);
++        check(status.special() == 5 && status.burnTicksLeft() == 20, "second burn queued");
++        int before = status.characterHP();
++        openAnswer();
++        now += SECONDS.toNanos(63);
++        battle.updateTime();
++        battle.submitAnswer("b");
++        check(status.special() == 0 && status.burnTicksLeft() == 19 && status.characterHP() == before - 21, "queued burn catches up");
++        openAnswer();
++        now += SECONDS.toNanos(60);
++        battle.updateTime();
++        check(battle.getPhase() == Phase.FINISHED && status.characterHP() == 0, "lethal tick without input");
++        int eventCount = effects.size();
++        battle.updateTime();
++        check(effects.size() == eventCount && battle.nanosUntilUpdate() == Long.MAX_VALUE, "timer stopped");
++    }
++
++    private void corruption() {
++        start(Category.PROGRAMMING, 3);
++        for (int i = 0; i < 3; i++) answer(true, 0);
++        battle.chooseSkill(Skill.DAMAGE);
++        check(status.bossHP() == 88 && status.corruptionTurns() == 0 && amounts.contains(3), "opening includes third-turn skill");
++        for (int i = 0; i < 3; i++) answer(true, 0);
++        battle.chooseSkill(Skill.DAMAGE);
++        check(status.bossHP() >= 43 && status.bossHP() <= 48 && status.corruptionTurns() == 3, "threshold begins next turn");
++        answer(false, 0);
++        answer(false, 0);
++        check(status.corruptionTurns() == 1, "wrong turns count");
++        answer(true, 0);
++        check(damage == 3 && status.corruptionTurns() == 0, "threshold expires");
++        answer(true, 0);
++        check(damage == 10 && java.util.Collections.frequency(effects, Effect.CORRUPTION_STARTED) == 2, "only two activations");
++
++        // Put the threshold within reach during the opening activation to exercise the queue.
++        BattleHealth health = new BattleHealth("Tester", Category.PROGRAMMING, 3);
++        health.damageBoss(47);
++        BattleCombat combat = new BattleCombat(health, new Random(1), this);
++        combat.dealAnswerDamage(true, 0);
++        combat.finishTurn();
++        check(combat.status("Tester").corruptionTurns() == 2, "opening is not replaced");
++        combat.finishTurn();
++        combat.finishTurn();
++        check(combat.status("Tester").corruptionTurns() == 3, "queued threshold starts");
++        health.healBoss(5);
++        for (int i = 0; i < 3; i++) {
++            combat.dealAnswerDamage(true, 0);
++            combat.finishTurn();
++        }
++        check(health.getBossHP() < 50 && combat.status("Tester").corruptionTurns() == 0, "healing above 50 does not rearm");
++    }
++
++    private static void check(boolean condition, String message) {
++        if (!condition) throw new AssertionError(message);
++    }
++
++    public static void main(String[] args) {
++        PrintStream console = System.out;
++        ByteArrayOutputStream transcript = new ByteArrayOutputStream();
++        try (PrintStream captured = new PrintStream(transcript)) {
++            System.setOut(captured);
++            BattleMechanicsCheck test = new BattleMechanicsCheck();
++            test.timing();
++            test.skillsAndMath();
++            test.burn();
++            test.corruption();
++        } finally {
++            System.setOut(console);
++        }
++        String output = transcript.toString();
++        for (String message : List.of("Your turn to answer", "Skill ready!", "Heal activated", "Damage skill activated",
++                "Boss passive activated", "Proof by Recovery activated", "Thermal Burn expired",
++                "Runtime Corruption expired", "GENEXIS defeated you")) {
++            check(output.contains(message), "missing terminal message: " + message);
++        }
++        System.out.println("Battle mechanics checks passed.");
++    }
++}
