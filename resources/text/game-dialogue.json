@@ -61,6 +61,30 @@
       "text": "Very well. Let us see if we can help you remember the rest."
     },
     {
+      "dialogueId": "S001",
+      "character": "MC",
+      "dialogueType": "First shard",
+      "text": "I know that voice. Remnis, I heard you before we ever met."
+    },
+    {
+      "dialogueId": "S002",
+      "character": "Remnis",
+      "dialogueType": "First shard",
+      "text": "Keep the shard close. That's the first memory you've brought home."
+    },
+    {
+      "dialogueId": "S003",
+      "character": "MC",
+      "dialogueType": "Second shard",
+      "text": "Look at the edges. This piece fits the first one."
+    },
+    {
+      "dialogueId": "S004",
+      "character": "Remnis",
+      "dialogueType": "Second shard",
+      "text": "There's room for one more. I wonder what you'll see when the glass is whole."
+    },
+    {
       "dialogueId": "D011",
       "character": "Narrator",
       "dialogueType": "Ending",

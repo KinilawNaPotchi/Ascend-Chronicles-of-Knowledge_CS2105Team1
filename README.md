@@ -447,7 +447,7 @@ Developed by:
 | Week 3 (November 8–9, 2026) | **Day 1:** Started backend development and conceptualized the frontend design. **Day 2:** Completed the opening and ending cutscene scripts, character dialogues, and battle scripts. Gathered supporting research evidence for the project's rationale. | **Day 1:** Initial backend implementation and frontend design concept. **Day 2:** Completed initial game scripts and supporting research materials. |
 | Week 4 (November 19, 2026) | Finalized character designs, drafted the game interface, and conducted initial testing through the terminal. | Finalized character designs, initial interface layout, and tested game prototype. |
 | Week 5 (November 25–26, 2026) | Incorporated visual assets, including fonts and images, refined game mechanics, and developed the game's sound design. | Integrated visual and audio assets and improved game mechanics. |
-| Week 6 (December 4–5, 2026) | Enhanced visual and audio effects, refined sound effects and graphics, and updated the game logo. | Improved visual and audio presentation, updated game logo, and enhanced game assets. |
+| Week 6 (December 4–5, 2026) | Enhanced visual and audio effects, refined sound effects and graphics, updated the game logo, integrated the backend and frontend, and completed the game assets.| Improved visual and audio presentation, updated game logo, completed assets, and integrated game components.|
 
 ---
 

@@ -4,9 +4,8 @@ import backend.battle.BattleManager;
 import backend.battle.BattleResourceManager;
 import backend.battle.MatchSummary;
 import backend.battle.SaveManager;
+import backend.battle.Story;
 import backend.model.Boss;
-import backend.model.BossManager;
-import backend.model.Category;
 import backend.model.MainCharacter;
 
 import javax.swing.SwingUtilities;
@@ -33,17 +32,16 @@ final class BattleSession implements BattleManager.BattleView {
         battle = new BattleManager(new BattleResourceManager(), saves);
     }
 
-    void start(Category category, int number, long entranceStarted) {
+    void start(Boss boss, int number, long entranceStarted) {
         command(() -> {
             if (!saves.accountExists()) {
                 ui(() -> panel.message("Player save required", "Create a player in TerminalGame, then open this encounter again."));
                 return;
             }
             var player = saves.currentPlayer();
-            Boss boss = new BossManager().getBoss(category, number);
             var hero = new MainCharacter(player.characterName(), player.level());
             ui(() -> panel.prepare(hero, boss));
-            if (!battle.startBattle(category, number, this, entranceStarted)) {
+            if (!battle.startBattle(boss.getCategory(), number, this, entranceStarted)) {
                 ui(() -> panel.message("Encounter locked", "Defeat the previous guardian in this dimension first."));
             }
         });
@@ -169,7 +167,9 @@ final class BattleSession implements BattleManager.BattleView {
     }
 
     @Override public void showShard(int level) {
-        ui(() -> panel.shard(level));
+        int collected = level - 1;
+        var lines = Story.shardLines(collected);
+        ui(() -> panel.shard(collected, lines));
     }
 
     @Override public void showMatchSummary(MatchSummary summary) {

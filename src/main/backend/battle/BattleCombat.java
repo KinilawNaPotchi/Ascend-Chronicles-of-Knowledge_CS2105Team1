@@ -124,7 +124,7 @@ final class BattleCombat {
         special = 0;
         burnTicksLeft = 20;
         timeToTick = TICK_INTERVAL;
-        view.showEffect(Effect.BURN_STARTED, 0);
+        view.showEffect(Effect.BURN_STARTED, burnTicksLeft);
     }
 
     long nanosUntilTick() {

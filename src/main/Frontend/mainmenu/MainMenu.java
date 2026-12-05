@@ -36,10 +36,11 @@ public class MainMenu extends JFrame {
     private final CardLayout screens = new CardLayout();
     private final JPanel content = new JPanel(screens);
     private Clip menuMusic;
+    private boolean battleOpen;
 
-    private final JButton playButton = new JButton("Play");
+    private final JButton playButton = new GameButton("Play");
     private final JButton mathButton = new JButton("Mathematics");
-    private final JButton continueButton = new JButton("Continue");
+    private final JButton continueButton = new GameButton("Continue");
 
     private final Preferences profile = Preferences.userRoot()
             .node("ascend/chronicles-of-knowledge/player");
@@ -111,7 +112,7 @@ public class MainMenu extends JFrame {
     }
 
     private void updateMusic() {
-        if (content.isShowing() && menuPanel.isMusicEnabled()) {
+        if (content.isShowing() && !battleOpen && menuPanel.isMusicEnabled()) {
             if (menuMusic == null) {
                 menuMusic = MainMenuPanel.loadClip("/sfx/menuSFX/mainMenu-bgm.wav");
 
@@ -211,7 +212,7 @@ public class MainMenu extends JFrame {
             showMainMenu();
         });
 
-        JButton newGameButton = new JButton("New Game");
+        JButton newGameButton = new GameButton("New Game");
         newGameButton.addActionListener(event -> {
             menuPanel.playClick();
             showSignupScreen();
@@ -306,9 +307,16 @@ public class MainMenu extends JFrame {
 
     private void selectBoss(Category category, int bossNumber) {
         menuPanel.playPortalSelectionSound();
-        BattleScreen.open(this, category, bossNumber, saves, outcome -> {
-            if (outcome == BattlePanel.Outcome.LEFT) showBosses(category);
-        });
+        battleOpen = true;
+        updateMusic();
+        try {
+            BattleScreen.open(this, category, bossNumber, saves, outcome -> {
+                if (outcome == BattlePanel.Outcome.LEFT) showBosses(category);
+            });
+        } finally {
+            battleOpen = false;
+            updateMusic();
+        }
     }
 
     private void showSaveError(UncheckedIOException error) {
@@ -318,7 +326,6 @@ public class MainMenu extends JFrame {
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             FontManager.applyGlobalFont();
-            GameButton.installGameStyle();
 
             new MainMenu().setVisible(true);
         });

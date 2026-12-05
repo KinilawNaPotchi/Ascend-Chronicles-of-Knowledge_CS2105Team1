@@ -1,8 +1,8 @@
 package Frontend.battle;
 
+import Frontend.utils.BossArtwork;
 import backend.battle.BattleManager.Status;
 import backend.model.Boss;
-import backend.model.Category;
 import backend.model.MainCharacter;
 import javax.imageio.ImageIO;
 import javax.swing.JPanel;
@@ -14,6 +14,7 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.AttributedString;
@@ -58,17 +59,21 @@ final class BattleArena extends JPanel {
             0x677686, 0x4b5868, 0x354250, 0x303c49, 0x394653, 0x63717e);
     private static final int HERO_HEIGHT = 126, BOSS_HEIGHT = 124;
     private static final long STARFIELD_TILE_NANOS = TimeUnit.SECONDS.toNanos(55);
+    static final double IMPACT = .60;
     enum Motion { STAR, SIGIL, HEAL, PASSIVE, PROOF, STRIKE, FLAME, BURN, SHIELD, EXPIRE }
     private record Cue(Motion motion, boolean heroTarget, int amount, CompletableFuture<Void> done) {}
     private final ArrayDeque<Cue> pending = new ArrayDeque<>();
     private Cue cue;
     private long started;
     private boolean impacted;
-    private final Category category;
+    private final BossAttack bossAttack;
+    private final BattleAudio audio;
+    private final boolean finalBoss;
     private final BufferedImage background, heroSprite, bossSprite, platformSprite, healthFrame;
     private String heroName = "Traveler", bossName = "Guardian";
     private int heroHP, bossHP, heroMax, bossMax, skill, misses, special, burn, corruption;
-    private boolean hasSpecial, metersVisible, burning, corruptionBoss;
+    private int corruptionActivations;
+    private boolean metersVisible;
     private double entranceProgress;
     private String dialogue;
     private int visibleTextEnd;
@@ -77,11 +82,21 @@ final class BattleArena extends JPanel {
     private BattleFinale finale;
     private long summaryStarted;
 
-    BattleArena(Category category, int number) throws IOException {
-        this.category = category;
-        background = loadImage("backgrounds/mathBattleBg.png");
-        heroSprite = sprite("mainCharacter/firstStageBattle.png");
-        bossSprite = sprite("boss/boss" + category.portalName() + number + ".png");
+    BattleArena(Boss boss, int tier, BattleAudio audio) throws IOException {
+        this.audio = audio;
+        finalBoss = boss.isFinalBoss();
+        bossAttack = BossAttack.forBoss(boss);
+        background = loadImage(switch (boss.getCategory()) {
+            case MATHEMATICS -> "backgrounds/mathBattleBg.png";
+            case SCIENCE -> "backgrounds/scienceBattleBg.png";
+            case PROGRAMMING -> "backgrounds/programmingBattleBg.png";
+        });
+        heroSprite = BossArtwork.readSprite(Path.of("resources/assets/mainCharacter/firstStageBattle.png"));
+        try {
+            bossSprite = BossArtwork.portrait(boss.getCategory(), tier);
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
         String platformFile = "charactersPlatformContainer.png";
         platformSprite = trimSprite(BattleTextPanel.loadArtwork(platformFile), platformFile);
         healthFrame = loadHealthFrame();
@@ -121,10 +136,6 @@ final class BattleArena extends JPanel {
         return image;
     }
 
-    private static BufferedImage sprite(String file) throws IOException {
-        return trimSprite(loadImage(file), file);
-    }
-
     private static BufferedImage trimSprite(BufferedImage image, String file) throws IOException {
         // Anchor the visible artwork rather than the export's transparent margin.
         int left = image.getWidth(), top = image.getHeight(), right = -1, bottom = -1;
@@ -147,15 +158,12 @@ final class BattleArena extends JPanel {
         bossName = boss.getName();
         heroHP = hero.getCurrentHP(); heroMax = hero.getMaxHP();
         bossHP = boss.getCurrentHP(); bossMax = boss.getMaxHP();
-        hasSpecial = boss.isFinalBoss() && category != Category.PROGRAMMING;
-        corruptionBoss = boss.isFinalBoss() && category == Category.PROGRAMMING;
     }
 
     void status(Status s) {
         heroHP = s.characterHP(); bossHP = s.bossHP();
         skill = s.skill(); misses = s.misses(); special = s.special();
-        hasSpecial = s.hasSpecialMeter(); burn = s.burnTicksLeft(); corruption = s.corruptionTurns();
-        burning = burn > 0;
+        burn = s.burnTicksLeft(); corruption = s.corruptionTurns();
     }
 
     void setEntranceProgress(double progress) { entranceProgress = progress; }
@@ -208,8 +216,14 @@ final class BattleArena extends JPanel {
     }
 
     void ready() { skill = 3; misses = 0; }
-    void corruption(int turns) { corruption = turns; }
-    void burn(boolean active) { burning = active; burn = -1; }
+    void corruption(int turns) {
+        corruption = turns;
+        if (turns > 0) corruptionActivations++;
+    }
+    void burn(int ticks) {
+        burn = ticks;
+        if (ticks > 0) special = 0;
+    }
 
     CompletableFuture<Void> animate(Motion motion, boolean heroTarget, int amount) {
         var next = new Cue(motion, heroTarget, amount, new CompletableFuture<>());
@@ -227,6 +241,7 @@ final class BattleArena extends JPanel {
         cue = pending.poll();
         started = System.nanoTime();
         impacted = false;
+        if (cue != null) audio.launch(cue.motion());
     }
 
     void tick() {
@@ -236,8 +251,9 @@ final class BattleArena extends JPanel {
         }
         if (cue != null) {
             double t = fraction();
-            if (!impacted && t >= .60) {
+            if (!impacted && t >= IMPACT) {
                 impacted = true;
+                audio.impact(cue.motion());
                 switch (cue.motion()) {
                     case STAR, STRIKE -> bossHP -= cue.amount();
                     case SIGIL -> heroHP -= cue.amount();
@@ -281,13 +297,20 @@ final class BattleArena extends JPanel {
             return;
         }
         g.drawImage(background, (getWidth() - backgroundWidth) / 2, backgroundTop, backgroundWidth, backgroundHeight, null);
+        if (finale != null && finale.hasShard()) {
+            finale.paint(g, getWidth(), getHeight(), System.nanoTime(), heroSprite);
+            g.dispose();
+            if (visibleTextEnd > 0) paintDialogue(graphics, getHeight() * .64);
+            return;
+        }
         boolean commandsVisible = deck != null && deck.isVisible();
         int fieldHeight = getHeight() - (commandsVisible ? deck.getHeight() : BattleDeck.heightForArena(getHeight()));
         // Size the art independently of the command strip so moving the panels doesn't enlarge the fighters.
         double artHeight = commandsVisible ? Math.max(getHeight() * .47, getHeight() - 285) : getHeight();
         double scale = Math.min(getWidth() / 840.0, artHeight / 246.0);
+        double bossHudHeight = (HUD_HEIGHT + (finalBoss ? 32 : 0)) * HUD_SCALE;
         double stageMinimum = commandsVisible
-                ? (BOSS_HEIGHT * FIGHTER_SCALE + 12 + HUD_HEIGHT * HUD_SCALE) / .975
+                ? (BOSS_HEIGHT * FIGHTER_SCALE + 12 + bossHudHeight) / .975
                 : HERO_HEIGHT * FIGHTER_SCALE + 20;
         scale = Math.min(scale, fieldHeight / stageMinimum);
         if (scale <= 0) { g.dispose(); return; }
@@ -305,9 +328,10 @@ final class BattleArena extends JPanel {
         // Reserve the standard platform footprint so raising the boss's stone doesn't move the fighter.
         double bossHeight = BOSS_HEIGHT * FIGHTER_SCALE;
         double belowFeet = platformDepth - bossHeight * PLATFORM_INSET_FROM_FEET;
-        double bossFloor = (commandsVisible ? height * .975 - HUD_HEIGHT * HUD_SCALE : height) - 6;
+        double bossFloor = (commandsVisible ? height * .975 - bossHudHeight : height) - 6;
         double bossFit = Math.max(0, Math.min(1, (bossFloor - 5) / (bossHeight + belowFeet)));
-        int drawnBossHeight = Math.max(1, (int) Math.floor(BOSS_HEIGHT * bossFit));
+        double bossAspect = (double) bossSprite.getWidth() / bossSprite.getHeight();
+        int drawnBossHeight = Math.max(1, (int) Math.min(BOSS_HEIGHT * bossFit, width * .42 / (FIGHTER_SCALE * bossAspect)));
         int bossPlatformWidth = Math.max(1, (int) Math.floor(platformWidth * bossFit));
         int bossBase = (int) Math.round(Math.max(drawnBossHeight * FIGHTER_SCALE + 5,
                 Math.min(height * .61, bossFloor - belowFeet * bossFit)));
@@ -315,7 +339,8 @@ final class BattleArena extends JPanel {
         double t = cue == null ? 0 : fraction();
         boolean attack = cue != null && switch (cue.motion()) { case STAR, SIGIL, STRIKE -> true; default -> false; };
         double lunge = attack && t < .30 ? Math.sin(Math.PI * t / .30) : 0;
-        double recoil = attack && t >= .60 ? Math.sin((t - .60) * Math.PI * 8) * (1 - t) * 27 : 0;
+        double recoil = attack && t >= IMPACT
+                ? Math.sin((t - IMPACT) * Math.PI * 8) * (1 - t) * 27 : 0;
         boolean targetHero = cue != null && cue.heroTarget();
         int hx = heroX + (int)(targetHero ? -recoil : 15 * lunge);
         int bx = bossX + (int)(targetHero ? -15 * lunge : recoil);
@@ -328,22 +353,31 @@ final class BattleArena extends JPanel {
         double idle = System.nanoTime() / 420_000_000.0;
         int heroFeet = heroBase + (int)(Math.sin(idle) * 2);
         int bossFeet = bossBase + (int)(Math.cos(idle) * 2);
+        int bossCenterY = bossFeet - (int)(drawnBossHeight * FIGHTER_SCALE / 2);
+        int heroCenterY = (int) Math.round(heroFeet - heroHeight / 2);
+        double seconds = System.nanoTime() / 1e9;
+        if (finalBoss && finale == null) {
+            double intensity = bossMax == 0 ? 0 : 1 - bossHP / (double) bossMax;
+            FinalBossEffects.atmosphere(g, bossAttack, width, height, seconds, intensity);
+        }
         fighter(g, bossSprite, bx, bossFeet, drawnBossHeight, bossPlatformWidth, BOSS_PLATFORM_INSET_FROM_FEET);
         double heroPlatformBottom = fighter(g, heroSprite, hx, heroFeet, HERO_HEIGHT, platformWidth, PLATFORM_INSET_FROM_FEET);
-        if (metersVisible && dialogue == null && finale == null) {
+        if (corruption > 0 && finale == null) {
+            int shieldHeight = (int) (drawnBossHeight * FIGHTER_SCALE + 8);
+            FinalBossEffects.firewall(g, bx, bossCenterY, (int)(shieldHeight * bossAspect) + 10, shieldHeight, seconds * .6);
+        }
+        if (burn > 0 && finale == null) FinalBossEffects.embers(g, hx, heroCenterY, seconds);
+        if (cue != null) drawEffect(g, t, hx, heroCenterY, bx, bossCenterY, attack);
+        if ((metersVisible && dialogue == null || cue != null && cue.motion() == Motion.SHIELD) && finale == null) {
             double inset = width * .058;
             double hudBottom = height * .975;
             double heroHudLimit = heroBase - heroHeight - HUD_SCALE * HUD_HEIGHT - 6;
             int heroHudY = (int) Math.max(8, Math.min(height * .14, heroHudLimit) - 5);
-            hud(g, (int) inset, heroHudY, true);
-            hud(g, (int)(width - inset - HUD_WIDTH * HUD_SCALE), (int)(hudBottom - HUD_HEIGHT * HUD_SCALE), false);
-        }
-        if (cue != null) {
-            int heroTargetY = (int) Math.round(heroFeet - heroHeight / 2);
-            drawEffect(g, t, hx, heroTargetY, bx, bossFeet - (int)(drawnBossHeight * FIGHTER_SCALE / 2), attack);
+            if (metersVisible) hud(g, (int) inset, heroHudY, true);
+            hud(g, (int)(width - inset - HUD_WIDTH * HUD_SCALE), (int)(hudBottom - bossHudHeight), false);
         }
         g.dispose();
-        if (finale != null) finale.paint(graphics, getWidth(), getHeight(), System.nanoTime());
+        if (finale != null) finale.paint(graphics, getWidth(), getHeight(), System.nanoTime(), heroSprite);
         // Keep the text steady while the platform bobs with the idle sprite.
         if (visibleTextEnd > 0) paintDialogue(graphics, (heroPlatformBottom + heroBase - heroFeet) * scale);
     }
@@ -411,15 +445,8 @@ final class BattleArena extends JPanel {
         int platformTop = (int) Math.round(-h * FIGHTER_SCALE * platformInsetFromFeet);
         int platformBottom = platform(g, platformTop, platformWidth);
         g.scale(FIGHTER_SCALE, FIGHTER_SCALE);
-        if (sprite != null) {
-            int w = h * sprite.getWidth() / sprite.getHeight();
-            g.drawImage(sprite, -w/2, -h, w, h, null);
-        } else {
-            g.setColor(LILAC);
-            g.fillPolygon(new int[]{0,35,23,0,-23,-35}, new int[]{-h,-79,-24,0,-24,-79},6);
-            g.setColor(INK); g.fillRect(-15,-67,30,7);
-            g.setColor(GOLD); g.fillRect(-4,-67,8,7);
-        }
+        int w = h * sprite.getWidth() / sprite.getHeight();
+        g.drawImage(sprite, -w/2, -h, w, h, null);
         g.dispose();
         return base + platformBottom;
     }
@@ -445,6 +472,10 @@ final class BattleArena extends JPanel {
         int naturalWidth = g.getFontMetrics(HUD_NAME).stringWidth(name);
         Font nameFont = naturalWidth > nameWidth
                 ? HUD_NAME.deriveFont(Math.max(20f, HUD_NAME.getSize2D() * nameWidth / naturalWidth)) : HUD_NAME;
+        // Pixel-font advances round to whole pixels. Leave enough room for the full boss name.
+        while (nameFont.getSize2D() > 20 && g.getFontMetrics(nameFont).stringWidth(name) > nameWidth) {
+            nameFont = nameFont.deriveFont(Math.max(20f, nameFont.getSize2D() - 1));
+        }
         g.setFont(nameFont);
         FontMetrics metrics = g.getFontMetrics();
         if (metrics.stringWidth(name) > nameWidth) {
@@ -464,27 +495,58 @@ final class BattleArena extends JPanel {
             g.setColor(new Color(0x473487));
             g.fillPolygon(new int[]{281,283,288,283,281,279,274,279},
                     new int[]{45,50,52,54,59,54,52,50}, 8);
-            if (burning) {
+            if (burn > 0) {
                 g.setColor(new Color(0x802d18));
-                g.drawString(burn < 0 ? "Thermal Burn" : "Thermal Burn · " + burn + " ticks", 16, 54);
+                g.drawString("Thermal Burn · " + burn + " ticks", 16, 54);
             }
         } else {
             charge(g, 174, misses, 2);
             g.setColor(new Color(0x08743b));
             g.fillRect(279, 47, 4, 11);
             g.fillRect(275, 51, 12, 3);
-            if (hasSpecial) {
-                charge(g, 16, special, 5);
-            } else if (corruptionBoss || corruption > 0) {
-                g.setColor(new Color(0x592d70));
-                g.drawString(corruption > 0 ? "Corruption · " + corruption + " turns" : "Corruption dormant", 16, 54);
-            }
+            if (finalBoss) specialMeter(g);
         }
         g.dispose();
     }
 
     private static void charge(Graphics2D g, int x, int value, int max) {
         glossyMeter(g, x, 47, 96, 9, value, max, CHARGE_GLOSS, true);
+    }
+
+    private void specialMeter(Graphics2D g) {
+        boolean recovering = cue != null && cue.motion() == Motion.PROOF;
+        int value = recovering ? 5 : special;
+        int capacity = 5;
+        String label, counter;
+        switch (bossAttack) {
+            case INFINITY -> {
+                label = "Proof by Recovery";
+                counter = recovering ? "Healing" : value + "/5 misses";
+            }
+            case PLASMA -> {
+                label = "Thermal Burn";
+                counter = (burn > 0 ? burn + " ticks  " : "") + value + "/5 misses";
+            }
+            case GLITCH -> {
+                label = "Runtime Corruption";
+                value = corruption;
+                capacity = 3;
+                counter = corruption + (corruption == 1 ? " turn" : " turns");
+                if (corruption == 0) counter = corruptionActivations < 2 ? "At 50 HP" : "Spent";
+            }
+            default -> throw new IllegalStateException("Expected a final guardian");
+        }
+        g.setColor(INK);
+        g.fillRoundRect(10, 82, HUD_WIDTH - 20, 36, 7, 7);
+        g.setColor(bossAttack.edge);
+        g.drawRoundRect(10, 82, HUD_WIDTH - 20, 36, 7, 7);
+        g.setFont(HUD_HP);
+        g.setColor(PALE);
+        g.drawString(label, 17, 101);
+        g.setFont(HUD_CAPTION);
+        g.setColor(bossAttack.light);
+        g.drawString(counter, 291 - g.getFontMetrics().stringWidth(counter), 101);
+        glossyMeter(g, 17, 106, 274, 7, value, capacity, bossAttack.edge, true);
     }
 
     private static LinearGradientPaint meterFinish(int... colors) {
@@ -526,32 +588,27 @@ final class BattleArena extends JPanel {
         int x = hero ? hx : bx, y = hero ? hy : by;
         Color color = switch (cue.motion()) {
             case STAR, HEAL -> MINT;
-            case PASSIVE, SHIELD -> LILAC;
+            case SIGIL, PROOF, SHIELD -> bossAttack.light;
+            case PASSIVE -> LILAC;
             case BURN, FLAME -> new Color(255, 135, 91);
             case EXPIRE -> PALE;
             default -> GOLD;
         };
         g.setColor(color);
-        if (attack && t < .60) {
-            double travel = Math.max(0, (t - .16) / .44);
-            int fromX = hero ? bx : hx, fromY = hero ? by : hy;
-            int px = fromX + (int)((x-fromX)*travel), py = fromY + (int)((y-fromY)*travel);
-            if (hero) {
-                g.setFont(PIXEL.deriveFont(39f));
-                g.drawString(category == Category.MATHEMATICS ? "∫" : "ϟ", px-8, py+10);
-                g.drawRect(px-17, py-17, 34, 34);
-            } else if (cue.motion() == Motion.STRIKE) {
-                for (int i = -1; i <= 1; i++) {
-                    int offset = 8 * i;
-                    g.fillPolygon(new int[]{px-32,px+12,px-8}, new int[]{py+offset+8,py+offset-4,py+offset+7},3);
-                }
-            } else {
-                for (int i = 3; i >= 0; i--) g.fillRect(px-8*i,py+2*i,8-i,8-i);
-                g.fillPolygon(new int[]{px,px+5,px+15,px+5,px,px-5,px-15,px-5},
-                        new int[]{py-16,py-5,py,py+5,py+16,py+5,py,py-5},8);
+        switch (cue.motion()) {
+            case SIGIL -> bossAttack.paint(g, t, bx, by, hx, hy);
+            case STAR, STRIKE -> HeroProjectile.paint(g, t, hx, hy, bx, by, cue.motion() == Motion.STRIKE);
+            case PROOF -> FinalBossEffects.proof(g, t, bx, by);
+            case FLAME -> FinalBossEffects.thermalWave(g, t, bx, by, hx, hy);
+            case SHIELD -> {
+                int size = (int) (24 + 96 * t);
+                FinalBossEffects.firewall(g, bx, by, size, size, t * 2);
             }
-        } else {
-            int radius = (int)(12 + 39 * (attack ? (t-.60)/.40 : t));
+            default -> { }
+        }
+        if ((attack || cue.motion() == Motion.FLAME || cue.motion() == Motion.PROOF) && t < IMPACT) return;
+        if (cue.motion() != Motion.SIGIL) {
+            int radius = (int)(12 + 39 * (attack ? (t-IMPACT)/(1-IMPACT) : t));
             for (int i=0; i<8; i++) {
                 int dx = (int)(radius * Math.cos(i*Math.PI/4)), dy = (int)(radius * Math.sin(i*Math.PI/4));
                 g.fillRect(x+dx-2,y+dy-2,5,5);
@@ -560,16 +617,16 @@ final class BattleArena extends JPanel {
                     g.fillRect(x+dx,y+dy-5,2,11);
                 }
             }
-            String mark = switch (cue.motion()) {
-                case HEAL, PASSIVE, PROOF -> "+" + cue.amount();
-                case STAR, SIGIL, STRIKE, BURN -> "−" + cue.amount();
-                case FLAME -> "BURN";
-                case SHIELD -> "SHIELD";
-                case EXPIRE -> "CLEAR";
-            };
-            g.setFont(PIXEL.deriveFont(22f));
-            int tx = x-g.getFontMetrics().stringWidth(mark)/2, ty = y-12-(int)(t*16);
-            g.setColor(INK); g.drawString(mark,tx+2,ty+2); g.setColor(color); g.drawString(mark,tx,ty);
         }
+        String mark = switch (cue.motion()) {
+            case HEAL, PASSIVE, PROOF -> "+" + cue.amount();
+            case STAR, SIGIL, STRIKE, BURN -> "−" + cue.amount();
+            case FLAME -> "BURN";
+            case SHIELD -> "SHIELD";
+            case EXPIRE -> "CLEAR";
+        };
+        g.setFont(PIXEL.deriveFont(22f));
+        int tx = x-g.getFontMetrics().stringWidth(mark)/2, ty = y-12-(int)(t*16);
+        g.setColor(INK); g.drawString(mark,tx+2,ty+2); g.setColor(color); g.drawString(mark,tx,ty);
     }
 }

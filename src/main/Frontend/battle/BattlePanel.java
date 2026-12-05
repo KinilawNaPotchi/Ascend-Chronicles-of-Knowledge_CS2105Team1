@@ -4,7 +4,9 @@ import backend.battle.BattleManager.Effect;
 import backend.battle.BattleManager.Skill;
 import backend.battle.MatchSummary;
 import backend.battle.SaveManager;
+import backend.battle.Story;
 import backend.model.Boss;
+import backend.model.BossManager;
 import backend.model.Category;
 import backend.model.MainCharacter;
 
@@ -13,6 +15,7 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.plaf.basic.BasicButtonUI;
 import java.awt.*;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -36,9 +39,11 @@ public final class BattlePanel extends JPanel {
     private static final Color STONE_TEXT = new Color(26, 31, 41);
     private static final Color STONE_ACCENT = new Color(44, 58, 29);
     final BattleArena arena;
+    private final BattleAudio audio;
     private final BattleSession session;
+    private final SaveManager saves;
     private final Consumer<Outcome> onExit;
-    private final Category category;
+    private final Boss boss;
     private final int number;
     private final JLabel heading = label("", HEADER_SIZE, STONE_ACCENT);
     private final JLabel choicesHeading = label("Actions", HEADER_SIZE, STONE_ACCENT);
@@ -63,7 +68,9 @@ public final class BattlePanel extends JPanel {
     private Mode mode = Mode.ENTRANCE;
     private Outcome outcome;
     private MatchSummary summary;
-    private String bossName, heroName, question, reward;
+    private String bossName, heroName, question;
+    private ShardCutscene shardCutscene;
+    private long shardRevealAt;
     private long clockOrigin, previewEnd;
     private long entranceStarted, nextCharacterAt, lineHoldUntil, feedbackUntil;
     private boolean started, closed;
@@ -72,9 +79,11 @@ public final class BattlePanel extends JPanel {
     public BattlePanel(Category category, int number, SaveManager saves, Consumer<Outcome> onExit) throws IOException {
         super(new BorderLayout());
         this.onExit = onExit;
-        this.category = category;
+        this.saves = saves;
         this.number = number;
-        arena = new BattleArena(category, number);
+        boss = new BossManager().getBoss(category, number);
+        audio = new BattleAudio(boss);
+        arena = new BattleArena(boss, number, audio);
         session = new BattleSession(this, saves);
         setPreferredSize(new Dimension(960, 580));
         setBackground(INK);
@@ -143,6 +152,10 @@ public final class BattlePanel extends JPanel {
             return;
         }
         long now = System.nanoTime();
+        if (mode == Mode.FINALE && shardRevealAt != 0 && now - shardRevealAt >= 0) {
+            audio.shardObtained();
+            shardRevealAt = 0;
+        }
         if (mode == Mode.FINALE && arena.finaleFinished(now)) {
             showSummary();
             return;
@@ -152,7 +165,7 @@ public final class BattlePanel extends JPanel {
             arena.setEntranceProgress(progress);
             if (progress == 1) {
                 mode = Mode.OPENING;
-                session.start(category, number, entranceStarted);
+                session.start(boss, number, entranceStarted);
             }
         } else if (mode == Mode.OPENING && advance != null) {
             if (lineHoldUntil == 0 && now - nextCharacterAt >= 0) {
@@ -269,6 +282,7 @@ public final class BattlePanel extends JPanel {
             closingLines.add(text);
             return CompletableFuture.completedFuture(null);
         }
+        audio.opening();
         advance = new CompletableFuture<>();
         arena.beginTyping(text);
         nextCharacterAt = System.nanoTime();
@@ -346,6 +360,7 @@ public final class BattlePanel extends JPanel {
     record AnswerPresentation(CompletableFuture<Void> impact, CompletableFuture<Void> resultShown) {}
 
     AnswerPresentation attack(boolean correct, String solution, int damage) {
+        audio.verdict(correct);
         String feedback = correct ? bossName + " loses " + damage + " HP."
                 : "The answer was " + solution + ". " + heroName + " loses " + damage + " HP.";
         verdict.setText(correct ? "Correct!" : "Incorrect.");
@@ -366,10 +381,10 @@ public final class BattlePanel extends JPanel {
             case PROOF_BY_RECOVERY -> { motion = Motion.PROOF; text = bossName + " uses Proof by Recovery. +" + amount + " HP."; }
             case MC_HEAL -> { motion = Motion.HEAL; onHero = true; text = heroName + " heals " + amount + " HP."; }
             case MC_DAMAGE -> { motion = Motion.STRIKE; text = heroName + " strikes " + bossName + " for " + amount + " HP."; }
-            case BURN_STARTED -> { motion = Motion.FLAME; onHero = true; arena.burn(true); text = "Thermal Burn afflicts " + heroName + "."; }
+            case BURN_STARTED -> { motion = Motion.FLAME; onHero = true; arena.burn(amount); text = "Thermal Burn afflicts " + heroName + ". Lose 1 HP every 3 seconds of answer time."; }
             case BURN_DAMAGE -> { motion = Motion.BURN; onHero = true; text = "Thermal Burn   /   −" + amount + " HP"; }
-            case BURN_ENDED -> { motion = Motion.EXPIRE; onHero = true; arena.burn(false); text = "Thermal Burn expired."; }
-            case CORRUPTION_STARTED -> { motion = Motion.SHIELD; arena.corruption(amount); text = bossName + " activates Runtime Corruption for " + amount + " turns."; }
+            case BURN_ENDED -> { motion = Motion.EXPIRE; onHero = true; arena.burn(0); text = "Thermal Burn expired."; }
+            case CORRUPTION_STARTED -> { motion = Motion.SHIELD; arena.corruption(amount); text = bossName + " activates Runtime Corruption. Each hit deals 3 damage for " + amount + " turns."; }
             case CORRUPTION_ENDED -> { motion = Motion.EXPIRE; arena.corruption(0); text = "Runtime Corruption expired."; }
             default -> throw new IllegalArgumentException("Unknown effect " + effect);
         }
@@ -390,7 +405,14 @@ public final class BattlePanel extends JPanel {
         leave.setEnabled(false);
     }
 
-    void shard(int level) { reward = "Shard obtained. You reached level " + level + "!"; }
+    void shard(int collected, List<Story.Line> lines) {
+        shardCutscene = new ShardCutscene(boss.getCategory(), collected);
+        closingLines.clear();
+        for (var line : lines) {
+            String speaker = line.speaker().equals("MC") ? heroName : line.speaker();
+            closingLines.add(speaker + ": " + line.text());
+        }
+    }
 
     void finishResult(MatchSummary summary) {
         if (closed || this.summary != null) return;
@@ -398,20 +420,32 @@ public final class BattlePanel extends JPanel {
         mode = Mode.FINALE;
         top.setVisible(false);
         deck.setVisible(false);
-        arena.showFinale(new BattleFinale(outcome == Outcome.VICTORY, reward, closingLines, System.nanoTime()));
+        long now = System.nanoTime();
+        audio.finale(outcome == Outcome.VICTORY);
+        if (shardCutscene != null) shardRevealAt = now + shardCutscene.revealTime();
+        arena.showFinale(new BattleFinale(outcome == Outcome.VICTORY, shardCutscene, closingLines, now));
         revalidate();
     }
 
     private void showSummary() {
         mode = Mode.SUMMARY;
+        audio.summary(outcome == Outcome.VICTORY);
         var results = new BattleSummaryPanel(bossName, number, summary, this::exit);
         arena.showSummary(results);
         revalidate();
         repaint();
         results.focusMainMenu();
+        if (shardCutscene != null && shardCutscene.collected == 3) {
+            try {
+                saves.completeScene(Story.Scene.ENDING);
+            } catch (UncheckedIOException error) {
+                JOptionPane.showMessageDialog(this, error.getMessage(), "Could not save ending progress", JOptionPane.WARNING_MESSAGE);
+            }
+        }
     }
 
     void message(String title, String text) {
+        audio.close();
         page(Mode.RESULT, title, text, "Encounter");
         action("Return", this::exit);
     }
@@ -454,6 +488,7 @@ public final class BattlePanel extends JPanel {
     private void close() {
         if (closed) return;
         closed = true;
+        audio.close();
         pulse.stop(); session.close(); arena.cancel();
         if (feedbackHold != null) feedbackHold.cancel(false);
         if (advance != null) advance.cancel(false);
