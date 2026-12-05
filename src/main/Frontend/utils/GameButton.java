@@ -34,7 +34,7 @@ public class GameButton extends JButton {
     // Swing also creates buttons for dialogs such as OK, Yes, and No.
     public static void installGameStyle() {
         UIManager.put("ButtonUI", FrameUI.class.getName());
-        UIManager.put("OptionPane.buttonFont", UIManager.getFont("Button.font").deriveFont(LABEL_SIZE));
+        UIManager.put("OptionPanel.buttonFont", UIManager.getFont("Button.font").deriveFont(LABEL_SIZE));
     }
 
     public static void paintFrame(Graphics2D g, JComponent component) {
