@@ -4,6 +4,7 @@ import Frontend.utils.PngArtwork;
 import backend.model.Category;
 import java.awt.*;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 /** The three pieces share the mirror's outline so they fit together on the final award. */
@@ -32,10 +33,17 @@ final class ShardCutscene {
     }
 
     private final Piece awarded;
+    private final BufferedImage originalHero;
+    private final BufferedImage evolvedHero;
+    private final int newLevel;
     final int collected;
 
-    ShardCutscene(Category category, int collected) {
+    ShardCutscene(Category category, int collected, int startingLevel, int newLevel) throws IOException {
         this.collected = collected;
+        boolean levelsUp = newLevel > startingLevel;
+        originalHero = levelsUp ? BattleArena.loadHeroSprite(startingLevel, false) : null;
+        evolvedHero = levelsUp ? BattleArena.loadHeroSprite(newLevel, false) : null;
+        this.newLevel = newLevel;
         awarded = switch (category) {
             case MATHEMATICS -> Piece.MATH;
             case SCIENCE -> Piece.SCIENCE;
@@ -44,6 +52,12 @@ final class ShardCutscene {
     }
 
     long revealTime() { return TimeUnit.MILLISECONDS.toNanos(collected == 3 ? 3600 : 2400); }
+
+    private long transformationStart() { return revealTime() + TimeUnit.MILLISECONDS.toNanos(900); }
+
+    long dialogueStart() {
+        return evolvedHero == null ? revealTime() : transformationStart() + TimeUnit.MILLISECONDS.toNanos(3000);
+    }
 
     String title() { return collected == 3 ? "Mirror restored" : "Memory shard " + collected + " of 3"; }
 
@@ -61,6 +75,10 @@ final class ShardCutscene {
             g.fillRect(x, y, i % 4 == 0 ? 3 : 1, 1);
             if (i % 4 == 0) g.fillRect(x + 1, y - 1, 1, 3);
         }
+        if (evolvedHero != null && elapsed >= transformationStart()) {
+            paintTransformation(g, (elapsed - transformationStart()) / 1e9);
+            return;
+        }
         if (collected == 3) paintAssembly(g, seconds);
         else paintCollection(g, seconds, hero);
         if (elapsed >= revealTime()) {
@@ -68,6 +86,37 @@ final class ShardCutscene {
             g.setFont(BattleArena.PIXEL.deriveFont(25f));
             String title = title();
             g.drawString(title, -g.getFontMetrics().stringWidth(title) / 2, 91);
+        }
+    }
+
+    private void paintTransformation(Graphics2D g, double seconds) {
+        int height = 136, top = -height / 2;
+        int oldWidth = height * originalHero.getWidth() / originalHero.getHeight();
+        int newWidth = height * evolvedHero.getWidth() / evolvedHero.getHeight();
+        int halfWidth = Math.max(oldWidth, newWidth) / 2 + 8;
+        double progress = ease((seconds - .45) / 1.4);
+        int edge = top + (int)Math.round(height * (1 - progress));
+        // The rising band reveals the new form from the feet up.
+        Graphics2D above = (Graphics2D) g.create();
+        above.clipRect(-halfWidth, top, 2 * halfWidth, edge - top);
+        above.drawImage(originalHero, -oldWidth / 2, top, oldWidth, height, null);
+        above.dispose();
+        Graphics2D below = (Graphics2D) g.create();
+        below.clipRect(-halfWidth, edge, 2 * halfWidth, top + height - edge);
+        below.drawImage(evolvedHero, -newWidth / 2, top, newWidth, height, null);
+        below.dispose();
+
+        if (progress > 0 && progress < 1) {
+            g.setColor(new Color(255, 216, 143, 70));
+            g.fillOval(-halfWidth, edge - 5, 2 * halfWidth, 10);
+            g.setColor(RIM);
+            g.fillOval(-halfWidth, edge - 1, 2 * halfWidth, 3);
+        }
+        if (progress == 1) {
+            g.setColor(RIM);
+            g.setFont(BattleArena.PIXEL.deriveFont(25f));
+            String caption = "Level " + newLevel;
+            g.drawString(caption, -g.getFontMetrics().stringWidth(caption) / 2, 91);
         }
     }
 
