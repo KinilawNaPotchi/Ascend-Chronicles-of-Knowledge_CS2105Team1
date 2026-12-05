@@ -13,6 +13,7 @@ import java.util.EnumSet;
 import java.util.UUID;
 
 public class SaveManager {
+    private static final int MAX_LEVEL = 4;
     private static final Gson JSON = new GsonBuilder().setPrettyPrinting().create();
     private final Path folder;
     private final Path playerFile;
@@ -33,16 +34,27 @@ public class SaveManager {
         private int level = 1;
         private boolean introductionComplete;
         private boolean endingShown;
-        private EnumSet<Category> defeatedFinalBosses = EnumSet.noneOf(Category.class);
+        // Older saves kept clears here. Also used briefly to commit a level reward
+        // and its progress update safely across the two save files.
+        private EnumSet<Category> defeatedFinalBosses;
+        private transient JsonObject bossProgress;
 
         public UUID saveId() { return saveId; }
         public String username() { return username; }
         public String characterName() { return characterName; }
         public int level() { return level; }
 
+        private int collectedShards() {
+            int count = 0;
+            for (Category category : Category.values()) {
+                if (bossProgress.get(category.name()).getAsInt() == 4) count++;
+            }
+            return count;
+        }
+
         public Story.Scene pendingScene() {
             if (!introductionComplete) return Story.Scene.INTRODUCTION;
-            if (level == 4 && !endingShown) return Story.Scene.ENDING;
+            if (collectedShards() == Category.values().length && !endingShown) return Story.Scene.ENDING;
             return Story.Scene.NONE;
         }
     }
@@ -68,7 +80,6 @@ public class SaveManager {
         player.age = age;
         player.characterName = name == null ? "" : name.strip();
         if (mathCleared == 3) {
-            player.defeatedFinalBosses.add(Category.MATHEMATICS);
             player.level = 2;
         }
         initialize(player, mathCleared);
@@ -79,7 +90,8 @@ public class SaveManager {
         player.saveId = UUID.randomUUID();
         JsonObject unlocks = new JsonObject();
         for (Category category : Category.values()) unlocks.addProperty(category.name(), 1);
-        unlocks.addProperty(Category.MATHEMATICS.name(), Math.min(3, mathCleared + 1));
+        unlocks.addProperty(Category.MATHEMATICS.name(), mathCleared + 1);
+        player.bossProgress = unlocks;
         // Publish the new player only after their own progress file exists.
         write(progressFile(player), unlocks);
         write(playerFile, player);
@@ -97,12 +109,10 @@ public class SaveManager {
         if (player == null) throw new IOException("Empty player save");
         if (activeId != null && !activeId.equals(player.saveId)) throw new IOException("The active save has changed");
         if (player.characterName == null) player.characterName = "";
+        player.level = Math.max(1, Math.min(MAX_LEVEL, player.level));
         if (player.saveId == null) initialize(player, 0); // Original username/age/characterName format.
-        int expectedLevel = 1 + player.defeatedFinalBosses.size();
-        if (player.level != expectedLevel) {
-            player.level = expectedLevel;
-            write(playerFile, player);
-        }
+        else player.bossProgress = readUnlocks(player);
+        if (player.defeatedFinalBosses != null) finishPendingClears(player);
         activeId = player.saveId;
         return player;
     }
@@ -134,17 +144,19 @@ public class SaveManager {
         });
     }
 
-    public record BossProgress(int highestUnlocked, boolean finalBossDefeated) {
-        public BossProgress(int highestUnlocked) { this(highestUnlocked, false); }
-        public boolean allows(int bossNumber) { return bossNumber >= 1 && bossNumber <= highestUnlocked; }
-        public int cleared() { return finalBossDefeated ? 3 : highestUnlocked - 1; }
+    public record BossProgress(int stage) {
+        public BossProgress {
+            if (stage < 1 || stage > 4) throw new IllegalArgumentException("Boss progress must be 1 through 4");
+        }
+        public int highestUnlocked() { return Math.min(stage, 3); }
+        public boolean allows(int bossNumber) { return bossNumber >= 1 && bossNumber <= highestUnlocked(); }
+        public int cleared() { return stage - 1; }
     }
 
     public BossProgress progress(Category category) {
         return locked(() -> {
             Player player = loadPlayer();
-            JsonObject unlocks = readUnlocks(player);
-            return new BossProgress(unlocks.get(category.name()).getAsInt(), player.defeatedFinalBosses.contains(category));
+            return new BossProgress(player.bossProgress.get(category.name()).getAsInt());
         });
     }
 
@@ -152,25 +164,34 @@ public class SaveManager {
         return JSON.fromJson(Files.readString(progressFile(player)), JsonObject.class);
     }
 
-    public record Victory(boolean shardAwarded, int level) {}
+    private void finishPendingClears(Player player) throws IOException {
+        for (Category category : player.defeatedFinalBosses) {
+            player.bossProgress.addProperty(category.name(), 4);
+        }
+        if (!player.defeatedFinalBosses.isEmpty()) write(progressFile(player), player.bossProgress);
+        player.defeatedFinalBosses = null;
+        write(playerFile, player);
+    }
+
+    public record Victory(boolean shardAwarded, int level, int collectedShards) {}
 
     public Victory recordVictory(UUID saveId, Category category, int bossNumber) {
         return locked(() -> {
             Player player = loadPlayer();
             if (!player.saveId.equals(saveId)) throw new IOException("This battle belongs to a different save");
-            JsonObject unlocks = readUnlocks(player);
-            int highest = unlocks.get(category.name()).getAsInt();
-            if (!new BossProgress(highest).allows(bossNumber)) throw new IllegalArgumentException("Boss is locked");
-            if (bossNumber == 3 && player.defeatedFinalBosses.add(category)) {
-                player.level = 1 + player.defeatedFinalBosses.size();
-                write(playerFile, player); // The victory and its level are one atomic write.
-                return new Victory(true, player.level);
+            BossProgress progress = new BossProgress(player.bossProgress.get(category.name()).getAsInt());
+            if (!progress.allows(bossNumber)) throw new IllegalArgumentException("Boss is locked");
+            if (bossNumber != progress.stage()) return new Victory(false, player.level, player.collectedShards());
+            if (bossNumber == 3) {
+                player.level = Math.min(MAX_LEVEL, player.level + 1);
+                player.defeatedFinalBosses = EnumSet.of(category);
+                write(playerFile, player);
+                finishPendingClears(player);
+            } else {
+                player.bossProgress.addProperty(category.name(), bossNumber + 1);
+                write(progressFile(player), player.bossProgress);
             }
-            if (bossNumber == highest && highest < 3) {
-                unlocks.addProperty(category.name(), highest + 1);
-                write(progressFile(player), unlocks);
-            }
-            return new Victory(false, player.level);
+            return new Victory(bossNumber == 3, player.level, player.collectedShards());
         });
     }
 

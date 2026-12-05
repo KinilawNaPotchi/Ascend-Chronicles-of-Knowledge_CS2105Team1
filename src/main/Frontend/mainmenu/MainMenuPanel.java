@@ -1,5 +1,6 @@
 package Frontend.mainmenu;
 
+import Frontend.utils.FontManager;
 import Frontend.utils.GameButton;
 import Frontend.utils.MenuArtwork;
 import javax.sound.sampled.*;
@@ -52,7 +53,7 @@ public final class MainMenuPanel extends JPanel {
         }
 
         username.setForeground(new Color(15, 19, 49));
-        username.setFont(new Font(Font.MONOSPACED, Font.BOLD, 26));
+        username.setFont(FontManager.bold(26f));
         username.putClientProperty("html.disable", true);
 
         username.setIconTextGap(12);
@@ -211,7 +212,7 @@ public final class MainMenuPanel extends JPanel {
         return toggle;
     }
 
-    private static void showText(Component owner, String heading, String message) {
+    private void showText(Component owner, String heading, String message) {
         JTextArea text = new JTextArea(message, 4, 26);
         text.setEditable(false);
         text.setLineWrap(true);
@@ -248,7 +249,7 @@ public final class MainMenuPanel extends JPanel {
         }
     }
 
-    private static void showInfoDialog(Component owner, String title, JComponent body) {
+    private void showInfoDialog(Component owner, String title, JComponent body) {
         JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(owner), title,
                 Dialog.ModalityType.DOCUMENT_MODAL);
         dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
@@ -256,7 +257,10 @@ public final class MainMenuPanel extends JPanel {
         frame.add(body, BorderLayout.CENTER);
 
         JButton ok = new GameButton("OK");
-        ok.addActionListener(event -> dialog.dispose());
+        ok.addActionListener(event -> {
+            playBackSound();
+            dialog.dispose();
+        });
         JPanel footer = row(FlowLayout.CENTER);
         footer.add(ok);
         frame.add(footer, BorderLayout.SOUTH);

@@ -69,7 +69,8 @@ final class BattleArena extends JPanel {
     private final BossAttack bossAttack;
     private final BattleAudio audio;
     private final boolean finalBoss;
-    private final BufferedImage background, heroSprite, bossSprite, platformSprite, healthFrame;
+    private final BufferedImage background, bossSprite, platformSprite, healthFrame;
+    private final BufferedImage heroSprite;
     private String heroName = "Traveler", bossName = "Guardian";
     private int heroHP, bossHP, heroMax, bossMax, skill, misses, special, burn, corruption;
     private int corruptionActivations;
@@ -83,7 +84,7 @@ final class BattleArena extends JPanel {
     private BattleFinale.Line finaleLine;
     private long summaryStarted;
 
-    BattleArena(Boss boss, int tier, BattleAudio audio) throws IOException {
+    BattleArena(Boss boss, int tier, int heroLevel, BattleAudio audio) throws IOException {
         this.audio = audio;
         finalBoss = boss.isFinalBoss();
         bossAttack = BossAttack.forBoss(boss);
@@ -92,7 +93,7 @@ final class BattleArena extends JPanel {
             case SCIENCE -> "backgrounds/scienceBattleBg.png";
             case PROGRAMMING -> "backgrounds/programmingBattleBg.png";
         });
-        heroSprite = BossArtwork.readSprite(Path.of("resources/assets/mainCharacter/firstStageBattle.png"));
+        heroSprite = loadHeroSprite(heroLevel, true);
         try {
             bossSprite = BossArtwork.portrait(boss.getCategory(), tier);
         } catch (UncheckedIOException e) {
@@ -102,6 +103,18 @@ final class BattleArena extends JPanel {
         platformSprite = trimSprite(BattleTextPanel.loadArtwork(platformFile), platformFile);
         healthFrame = loadHealthFrame();
         setOpaque(true);
+    }
+
+    static BufferedImage loadHeroSprite(int level, boolean battlePose) throws IOException {
+        String stage = switch (level) {
+            case 1 -> "firstStage";
+            case 2 -> "secondStage";
+            case 3 -> "thirdStage";
+            case 4 -> "finalStage";
+            default -> throw new IllegalArgumentException("Unknown hero level: " + level);
+        };
+        String file = stage + (battlePose ? "Battle.png" : ".png");
+        return BossArtwork.readSprite(Path.of("resources/assets/mainCharacter", file));
     }
 
     private static Font loadFont() {

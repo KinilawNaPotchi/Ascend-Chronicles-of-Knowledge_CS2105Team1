@@ -257,7 +257,7 @@ public class TerminalGame implements BattleManager.BattleView {
     }
 
     @Override
-    public void showShard(int newLevel) {
+    public void showShard(int newLevel, int collected) {
         System.out.printf("A shard was obtained! Your character is now level %d.%n", newLevel);
     }
 

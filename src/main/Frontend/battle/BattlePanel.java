@@ -45,6 +45,7 @@ public final class BattlePanel extends JPanel {
     private final Consumer<Outcome> onExit;
     private final Boss boss;
     private final int number;
+    private final int startingLevel;
     private final JLabel heading = label("", HEADER_SIZE, STONE_ACCENT);
     private final JLabel choicesHeading = label("Actions", HEADER_SIZE, STONE_ACCENT);
     private final JLabel readClock = timerLabel("Reading time remaining");
@@ -83,7 +84,8 @@ public final class BattlePanel extends JPanel {
         this.number = number;
         boss = new BossManager().getBoss(category, number);
         audio = new BattleAudio(boss);
-        arena = new BattleArena(boss, number, audio);
+        startingLevel = saves.accountExists() ? saves.currentPlayer().level() : 1;
+        arena = new BattleArena(boss, number, startingLevel, audio);
         session = new BattleSession(this, saves);
         setPreferredSize(new Dimension(960, 580));
         setBackground(INK);
@@ -406,8 +408,12 @@ public final class BattlePanel extends JPanel {
         leave.setEnabled(false);
     }
 
-    void shard(int collected, List<Story.Line> lines) {
-        shardCutscene = new ShardCutscene(boss.getCategory(), collected);
+    void shard(int newLevel, int collected, List<Story.Line> lines) {
+        try {
+            shardCutscene = new ShardCutscene(boss.getCategory(), collected, startingLevel, newLevel);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
         closingLines.clear();
         for (var line : lines) {
             String speaker = line.speaker().equals("MC") ? heroName : line.speaker();

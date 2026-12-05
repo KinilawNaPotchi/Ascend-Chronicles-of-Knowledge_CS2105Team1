@@ -166,10 +166,9 @@ final class BattleSession implements BattleManager.BattleView {
         ui(() -> panel.result(boss, won));
     }
 
-    @Override public void showShard(int level) {
-        int collected = level - 1;
+    @Override public void showShard(int level, int collected) {
         var lines = Story.shardLines(collected);
-        ui(() -> panel.shard(collected, lines));
+        ui(() -> panel.shard(level, collected, lines));
     }
 
     @Override public void showMatchSummary(MatchSummary summary) {
