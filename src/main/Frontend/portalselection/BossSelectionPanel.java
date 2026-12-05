@@ -24,8 +24,8 @@ public final class BossSelectionPanel extends JPanel {
     public BossSelectionPanel(Runnable onBack, BiConsumer<Category, Integer> onBossSelected) {
         super(new BorderLayout());
         setBackground(SKY);
-        setBorder(BorderFactory.createEmptyBorder(18, 24, 18, 24));
-        title.setForeground(Color.WHITE);
+        setBorder(BorderFactory.createEmptyBorder(24, 24, 18, 24));
+        title.setForeground(Color.BLACK);
         title.setFont(title.getFont().deriveFont(Font.BOLD, 34f));
         add(title, BorderLayout.NORTH);
 
@@ -197,7 +197,7 @@ public final class BossSelectionPanel extends JPanel {
             g.setColor(cleared ? new Color(121, 232, 182) : new Color(189, 199, 255));
             g.drawString(tier, (180 - g.getFontMetrics().stringWidth(tier)) / 2, 149);
             g.setFont(getFont().deriveFont(Font.BOLD, 14f));
-            g.setColor(Color.WHITE);
+            g.setColor(Color.black);
             int textWidth = g.getFontMetrics().stringWidth(label);
             g.drawString(label, (180 - textWidth) / 2, 169);
 
