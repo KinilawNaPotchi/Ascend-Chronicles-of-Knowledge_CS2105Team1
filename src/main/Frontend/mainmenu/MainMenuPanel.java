@@ -1,5 +1,6 @@
 package Frontend.mainmenu;
 
+import Frontend.utils.FontManager;
 import Frontend.utils.GameButton;
 import Frontend.utils.MenuArtwork;
 import javax.sound.sampled.*;
@@ -52,7 +53,7 @@ public final class MainMenuPanel extends JPanel {
         }
 
         username.setForeground(new Color(15, 19, 49));
-        username.setFont(new Font(Font.MONOSPACED, Font.BOLD, 26));
+        username.setFont(FontManager.bold(26f));
         username.putClientProperty("html.disable", true);
 
         username.setIconTextGap(12);

@@ -1,6 +1,7 @@
 package Frontend.playerprofile;
 
 import Frontend.utils.GameButton;
+import Frontend.utils.FontManager;
 import Frontend.utils.MenuArtwork;
 import backend.battle.SaveManager;
 import java.io.UncheckedIOException;
@@ -43,7 +44,10 @@ public class ProfileScreenPanel extends JPanel {
         addField(form, 2, "Age", ageField);
 
         JButton startButton = new GameButton("Start Game");
-        startButton.addActionListener(event -> saveProfile(profile, saves, onStart));
+        startButton.addActionListener(event -> {
+            playConfirm.run();
+            saveProfile(profile, saves, onStart);
+        });
         ageField.addActionListener(event -> startButton.doClick());
 
         JButton backButton = new GameButton("Back");
@@ -165,15 +169,22 @@ public class ProfileScreenPanel extends JPanel {
                 if (artwork == null) return;
                 Graphics2D g = (Graphics2D) graphics.create();
                 g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-                g.drawImage(artwork, 0, 0, getWidth(), getHeight(), this);
+                // Scale the opaque region inside the transparent rim to the full panel.
+                g.drawImage(artwork, 0, 0, getWidth(), getHeight(), 192, 208, 3008, 1408, this);
                 g.dispose();
             }
         };
         panel.setBorder(BorderFactory.createEmptyBorder(30, 58, 30, 58));
-        JLabel question = new JLabel(
-                "<html><center>Start a new game and replace your current<br>player and boss progress?</center></html>",
-                SwingConstants.CENTER);
-        question.setForeground(new Color(31, 33, 29));
+        JPanel question = new JPanel(new GridLayout(2, 1));
+        question.setOpaque(false);
+        Font questionFont = FontManager.regular(20f);
+        for (String line : new String[]{"Start a new game and replace your current",
+                "player and boss progress?"}) {
+            JLabel text = new JLabel(line, SwingConstants.CENTER);
+            text.setFont(questionFont);
+            text.setForeground(new Color(31, 33, 29));
+            question.add(text);
+        }
         panel.add(question, BorderLayout.CENTER);
 
         JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this), "New Game",
@@ -184,12 +195,13 @@ public class ProfileScreenPanel extends JPanel {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
         buttons.setOpaque(false);
         for (JButton button : new JButton[]{yes, no}) {
-            button.setFont(button.getFont().deriveFont(20f));
+            button.setFont(questionFont);
             button.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
             button.setPreferredSize(new Dimension(112, 44));
             buttons.add(button);
         }
         yes.addActionListener(event -> {
+            playConfirm.run();
             confirmed[0] = true;
             dialog.dispose();
         });
@@ -234,8 +246,6 @@ public class ProfileScreenPanel extends JPanel {
                 return;
             }
         }
-        playConfirm.run();
-
         try {
             saves.newGame(username, age, username, replace);
         } catch (UncheckedIOException error) {
