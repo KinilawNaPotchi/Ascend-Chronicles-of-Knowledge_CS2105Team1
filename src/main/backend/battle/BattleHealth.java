@@ -3,6 +3,7 @@ package backend.battle;
 import backend.model.Boss;
 import backend.model.BossManager;
 import backend.model.Category;
+import backend.model.FinalBoss;
 import backend.model.MainCharacter;
 
 public class BattleHealth {
@@ -36,6 +37,10 @@ public class BattleHealth {
 
     public boolean isFinalBoss(Category category) {
         return boss.isFinalBoss() && boss.getCategory() == category;
+    }
+
+    FinalBoss finalBoss() {
+        return boss instanceof FinalBoss guardian ? guardian : null;
     }
 
     public int getMainCharacterHP() {
