@@ -54,7 +54,7 @@ public final class PortalSelectionPanel extends JPanel {
                 SwingConstants.CENTER
         );
 
-        heading.setForeground(Color.WHITE);
+        heading.setForeground(Color.BLACK);
         heading.setFont(FontManager.bold(36f));
         heading.setOpaque(false);
 
