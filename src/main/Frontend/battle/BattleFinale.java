@@ -9,15 +9,17 @@ import java.util.concurrent.TimeUnit;
 
 /** One continuous ending, with the encounter's closing lines timed to the animation. */
 final class BattleFinale {
+    record Line(String caption, BattleAudio.Speaker speaker) {}
+
     private static final long LINE_TIME = TimeUnit.MILLISECONDS.toNanos(2400);
     private static final Color EMBER = new Color(255, 112, 107);
     private final boolean victory;
     private final ShardCutscene shard;
-    private final List<String> dialogue;
+    private final List<Line> dialogue;
     private final long[] lineEnds;
     private final long started;
 
-    BattleFinale(boolean victory, ShardCutscene shard, List<String> dialogue, long started) {
+    BattleFinale(boolean victory, ShardCutscene shard, List<Line> dialogue, long started) {
         this.victory = victory;
         this.shard = shard;
         this.dialogue = List.copyOf(dialogue);
@@ -25,7 +27,7 @@ final class BattleFinale {
         lineEnds = new long[dialogue.size()];
         long end = shard == null ? 0 : shard.revealTime();
         for (int i = 0; i < lineEnds.length; i++) {
-            long readingTime = TimeUnit.MILLISECONDS.toNanos(950L + dialogue.get(i).length() * 55L);
+            long readingTime = TimeUnit.MILLISECONDS.toNanos(950L + dialogue.get(i).caption().length() * 55L);
             end += shard == null ? LINE_TIME : Math.max(LINE_TIME, readingTime);
             lineEnds[i] = end;
         }
@@ -38,7 +40,7 @@ final class BattleFinale {
 
     boolean hasShard() { return shard != null; }
 
-    String dialogueAt(long now) {
+    Line dialogueAt(long now) {
         long elapsed = now - started;
         if (shard != null && elapsed < shard.revealTime()) return null;
         for (int i = 0; i < lineEnds.length; i++) {

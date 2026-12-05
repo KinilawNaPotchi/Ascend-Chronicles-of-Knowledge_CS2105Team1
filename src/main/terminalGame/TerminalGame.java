@@ -286,7 +286,7 @@ public class TerminalGame implements BattleManager.BattleView {
     public void showAnswerResult(AnswerResult result, BattleQuestion question, int damage) {
         switch (result) {
             case CORRECT -> System.out.printf("Correct! You dealt %d damage.%n", damage);
-            case INCORRECT -> System.out.printf("Incorrect. The answer is %s. The boss dealt %d damage.%n", question.answer(), damage);
+            case INCORRECT -> System.out.printf("Incorrect. The boss dealt %d damage.%n", damage);
             case INVALID_CHOICE -> System.out.println("Enter a, b, or c.");
         }
     }
