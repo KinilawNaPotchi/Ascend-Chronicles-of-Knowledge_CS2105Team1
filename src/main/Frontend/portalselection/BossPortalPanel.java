@@ -38,7 +38,7 @@ public class BossPortalPanel extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(18, 24, 18, 24));
 
         JLabel title = new JLabel(subject + " Dimension", SwingConstants.CENTER);
-        title.setForeground(Color.WHITE);
+        title.setForeground(Color.BLACK);
         title.setFont(title.getFont().deriveFont(Font.BOLD, 34f));
         add(title, BorderLayout.NORTH);
 
@@ -223,7 +223,7 @@ public class BossPortalPanel extends JPanel {
                 label += " • Cleared";
             }
             g.setFont(getFont().deriveFont(Font.BOLD, 14f));
-            g.setColor(Color.WHITE);
+            g.setColor(Color.BLACK);
             int textWidth = g.getFontMetrics().stringWidth(label);
             g.drawString(label, (180 - textWidth) / 2, 169);
 
