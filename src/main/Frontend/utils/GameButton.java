@@ -37,6 +37,22 @@ public class GameButton extends JButton {
         UIManager.put("OptionPane.buttonFont", UIManager.getFont("Button.font").deriveFont(LABEL_SIZE));
     }
 
+    public static void paintFrame(Graphics2D g, JComponent component) {
+        if (FRAME.getIconWidth() > 0) {
+            g.setRenderingHint(
+                    RenderingHints.KEY_INTERPOLATION,
+                    RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR
+            );
+            g.drawImage(
+                    FRAME.getImage(), 0, 0,
+                    component.getWidth(), component.getHeight(), component
+            );
+        } else {
+            g.setColor(Color.LIGHT_GRAY);
+            g.fillRect(0, 0, component.getWidth(), component.getHeight());
+        }
+    }
+
     public static class FrameUI extends BasicButtonUI {
         public static ComponentUI createUI(JComponent component) {
             return new FrameUI();
@@ -74,19 +90,7 @@ public class GameButton extends JButton {
                 g.setComposite(AlphaComposite.SrcOver.derive(0.65f));
             }
 
-            if (FRAME.getIconWidth() > 0) {
-                g.setRenderingHint(
-                        RenderingHints.KEY_INTERPOLATION,
-                        RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR
-                );
-                g.drawImage(
-                        FRAME.getImage(), 0, 0,
-                        button.getWidth(), button.getHeight(), button
-                );
-            } else {
-                g.setColor(Color.LIGHT_GRAY);
-                g.fillRect(0, 0, button.getWidth(), button.getHeight());
-            }
+            paintFrame(g, component);
 
             super.paint(g, component);
 
