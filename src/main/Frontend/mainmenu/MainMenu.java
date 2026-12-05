@@ -36,6 +36,7 @@ public class MainMenu extends JFrame {
     private final CardLayout screens = new CardLayout();
     private final JPanel content = new JPanel(screens);
     private Clip menuMusic;
+    private boolean battleOpen;
 
     private final JButton playButton = new GameButton("Play");
     private final JButton mathButton = new JButton("Mathematics");
@@ -111,7 +112,7 @@ public class MainMenu extends JFrame {
     }
 
     private void updateMusic() {
-        if (content.isShowing() && menuPanel.isMusicEnabled()) {
+        if (content.isShowing() && !battleOpen && menuPanel.isMusicEnabled()) {
             if (menuMusic == null) {
                 menuMusic = MainMenuPanel.loadClip("/sfx/menuSFX/mainMenu-bgm.wav");
 
@@ -306,9 +307,16 @@ public class MainMenu extends JFrame {
 
     private void selectBoss(Category category, int bossNumber) {
         menuPanel.playPortalSelectionSound();
-        BattleScreen.open(this, category, bossNumber, saves, outcome -> {
-            if (outcome == BattlePanel.Outcome.LEFT) showBosses(category);
-        });
+        battleOpen = true;
+        updateMusic();
+        try {
+            BattleScreen.open(this, category, bossNumber, saves, outcome -> {
+                if (outcome == BattlePanel.Outcome.LEFT) showBosses(category);
+            });
+        } finally {
+            battleOpen = false;
+            updateMusic();
+        }
     }
 
     private void showSaveError(UncheckedIOException error) {

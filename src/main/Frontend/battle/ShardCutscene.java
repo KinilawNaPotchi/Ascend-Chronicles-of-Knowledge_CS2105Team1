@@ -1,5 +1,6 @@
 package Frontend.battle;
 
+import Frontend.utils.PngArtwork;
 import backend.model.Category;
 import java.awt.*;
 import java.awt.image.BufferedImage;
@@ -7,39 +8,27 @@ import java.util.concurrent.TimeUnit;
 
 /** The three pieces share the mirror's outline so they fit together on the final award. */
 final class ShardCutscene {
-    private static final Polygon MIRROR = new Polygon(new int[]{-26,26,50,50,26,-26,-50,-50},
-            new int[]{-64,-64,-40,36,62,62,36,-40}, 8);
+    private static final BufferedImage MIRROR = loadShard("completeShards.png");
     private static final Color RIM = new Color(255, 216, 143);
-    private enum Piece {
-        MATH(0xbb93ff, -118, -27, new int[]{-26,0,2,-8,-50,-50}, new int[]{-64,-64,-16,4,28,-40}),
-        SCIENCE(0x79e9df, 118, -27, new int[]{0,26,50,50,10,-8,2}, new int[]{-64,-64,-40,28,18,4,-16}),
-        CODE(0xffb486, 0, 86, new int[]{-50,-8,10,50,50,26,-26,-50}, new int[]{28,4,18,28,36,62,62,36});
+    private static final int MIRROR_SIZE = 150;
 
-        final Color glass;
-        final Polygon shape;
+    private enum Piece {
+        MATH("mathShards.png", 118, -27),
+        SCIENCE("scienceShards.png", -118, -27),
+        CODE("programmingShards.png", 0, 86);
+
+        final BufferedImage image;
         final int dx, dy;
 
-        Piece(int rgb, int dx, int dy, int[] x, int[] y) {
-            glass = new Color(rgb);
-            shape = new Polygon(x, y, x.length);
+        Piece(String filename, int dx, int dy) {
+            image = loadShard(filename);
             this.dx = dx;
             this.dy = dy;
         }
+    }
 
-        void paint(Graphics2D g) {
-            g.setPaint(new GradientPaint(-26, -40, Color.WHITE, 22, 42, glass.darker()));
-            g.fillPolygon(shape);
-            Rectangle bounds = shape.getBounds();
-            Graphics2D glint = (Graphics2D) g.create();
-            glint.clip(shape);
-            glint.setColor(new Color(255, 255, 255, 100));
-            glint.setStroke(new BasicStroke(5));
-            glint.drawLine(bounds.x, bounds.y + bounds.height, bounds.x + bounds.width, bounds.y);
-            glint.dispose();
-            g.setColor(glass);
-            g.setStroke(new BasicStroke(3));
-            g.drawPolygon(shape);
-        }
+    private static BufferedImage loadShard(String filename) {
+        return PngArtwork.load("/assets/shards/" + filename, 400);
     }
 
     private final Piece awarded;
@@ -89,10 +78,7 @@ final class ShardCutscene {
         Graphics2D fragment = (Graphics2D) g.create();
         fragment.translate(94 - 98 * travel, -22 + 29 * travel - 24 * Math.sin(Math.PI * travel) + 2 * Math.sin(seconds * 2));
         fragment.rotate((1 - travel) * .7);
-        fragment.scale(.5, .5);
-        Rectangle bounds = awarded.shape.getBounds();
-        fragment.translate(-bounds.getCenterX(), -bounds.getCenterY());
-        awarded.paint(fragment);
+        fragment.drawImage(awarded.image, -50, -50, 100, 100, null);
         fragment.dispose();
         double burst = (seconds - 1.65) / .75;
         if (burst > 0 && burst < 1) {
@@ -107,34 +93,23 @@ final class ShardCutscene {
 
     private static void paintAssembly(Graphics2D g, double seconds) {
         double apart = 1 - ease((seconds - .45) / 1.8);
-        for (Piece piece : Piece.values()) {
-            Graphics2D part = (Graphics2D) g.create();
-            part.translate(piece.dx * apart, piece.dy * apart);
-            part.rotate(apart * (piece == Piece.SCIENCE ? -.4 : .4));
-            piece.paint(part);
-            part.dispose();
-        }
         double joined = ease((seconds - 2.25) / .85);
+        int origin = -MIRROR_SIZE / 2;
+        if (joined < 1) {
+            for (Piece piece : Piece.values()) {
+                Graphics2D part = (Graphics2D) g.create();
+                part.setComposite(AlphaComposite.SrcOver.derive((float) (1 - joined)));
+                part.translate(piece.dx * apart, piece.dy * apart);
+                part.rotate(apart * (piece == Piece.SCIENCE ? -.4 : .4));
+                // The transparent canvases align the pieces when their origins meet.
+                part.drawImage(piece.image, origin, origin, MIRROR_SIZE, MIRROR_SIZE, null);
+                part.dispose();
+            }
+        }
         if (joined == 0) return;
         Graphics2D mirror = (Graphics2D) g.create();
         mirror.setComposite(AlphaComposite.SrcOver.derive((float) joined));
-        mirror.setPaint(new GradientPaint(-39, -55, new Color(192, 240, 255), 31, 56, new Color(64, 75, 145)));
-        mirror.fillPolygon(MIRROR);
-        Graphics2D reflection = (Graphics2D) mirror.create();
-        reflection.clip(MIRROR);
-        int shine = -50 + (int)(14 * Math.sin(seconds));
-        reflection.setColor(new Color(239, 253, 255, 145));
-        reflection.setStroke(new BasicStroke(13));
-        reflection.drawLine(shine, 68, shine + 99, -68);
-        reflection.setStroke(new BasicStroke(3));
-        reflection.drawLine(shine + 14, 68, shine + 113, -68);
-        reflection.dispose();
-        mirror.setStroke(new BasicStroke(7));
-        mirror.setColor(RIM.darker());
-        mirror.drawPolygon(MIRROR);
-        mirror.setStroke(new BasicStroke(3));
-        mirror.setColor(RIM);
-        mirror.drawPolygon(MIRROR);
+        mirror.drawImage(MIRROR, origin, origin, MIRROR_SIZE, MIRROR_SIZE, null);
         mirror.dispose();
     }
 

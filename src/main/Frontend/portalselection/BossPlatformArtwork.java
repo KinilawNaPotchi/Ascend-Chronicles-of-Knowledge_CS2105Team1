@@ -1,6 +1,7 @@
 package Frontend.portalselection;
 
 import backend.model.Category;
+import Frontend.utils.PngArtwork;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -34,6 +35,6 @@ final class BossPlatformArtwork {
     }
 
     private static BufferedImage loadSprite(String path) {
-        return PortalArtwork.load(path, 400);
+        return PngArtwork.load(path, 400);
     }
 }

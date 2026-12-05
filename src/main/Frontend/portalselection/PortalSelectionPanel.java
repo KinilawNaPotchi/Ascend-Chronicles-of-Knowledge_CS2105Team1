@@ -7,6 +7,7 @@ import java.awt.event.HierarchyEvent;
 import java.net.URL;
 import Frontend.utils.FontManager;
 import Frontend.utils.MenuArtwork;
+import Frontend.utils.PngArtwork;
 import java.awt.image.BufferedImage;
 
 public final class PortalSelectionPanel extends JPanel {
@@ -18,7 +19,7 @@ public final class PortalSelectionPanel extends JPanel {
     private static final String ART = "/assets/ui/portal-selection/";
 
     private final BufferedImage mainBackground =
-            PortalArtwork.load("/assets/backgrounds/portalSelectionBg.png", 1600);
+            PngArtwork.load("/assets/backgrounds/portalSelectionBg.png", 1600);
 
     // ANDENG_TITLE_BACKGROUND:
     // Add the transparent title background using this filename.
@@ -244,7 +245,7 @@ public final class PortalSelectionPanel extends JPanel {
                 Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
         );
 
-        BufferedImage portal = PortalArtwork.load("/assets/portal/" + filename, 320);
+        BufferedImage portal = PngArtwork.load("/assets/portal/" + filename, 320);
         button.setIcon(new ImageIcon(portal.getScaledInstance(104, 104, Image.SCALE_REPLICATE)));
 
         button.addActionListener(event -> {

@@ -67,6 +67,7 @@ final class BattleArena extends JPanel {
     private long started;
     private boolean impacted;
     private final BossAttack bossAttack;
+    private final BattleAudio audio;
     private final boolean finalBoss;
     private final BufferedImage background, heroSprite, bossSprite, platformSprite, healthFrame;
     private String heroName = "Traveler", bossName = "Guardian";
@@ -81,7 +82,8 @@ final class BattleArena extends JPanel {
     private BattleFinale finale;
     private long summaryStarted;
 
-    BattleArena(Boss boss, int tier) throws IOException {
+    BattleArena(Boss boss, int tier, BattleAudio audio) throws IOException {
+        this.audio = audio;
         finalBoss = boss.isFinalBoss();
         bossAttack = BossAttack.forBoss(boss);
         background = loadImage(switch (boss.getCategory()) {
@@ -239,6 +241,7 @@ final class BattleArena extends JPanel {
         cue = pending.poll();
         started = System.nanoTime();
         impacted = false;
+        if (cue != null) audio.launch(cue.motion());
     }
 
     void tick() {
@@ -250,6 +253,7 @@ final class BattleArena extends JPanel {
             double t = fraction();
             if (!impacted && t >= IMPACT) {
                 impacted = true;
+                audio.impact(cue.motion());
                 switch (cue.motion()) {
                     case STAR, STRIKE -> bossHP -= cue.amount();
                     case SIGIL -> heroHP -= cue.amount();
